@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# siweb360-tools
+node_modules/
+.env.*
+*.token
