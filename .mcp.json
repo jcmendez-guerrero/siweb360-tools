@@ -1,0 +1,72 @@
+{
+  "mcpServers": {
+    "siweb-erp": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@ivotoby/openapi-mcp-server@1.18.0",
+        "--api-base-url",
+        "https://app.siweb360.com",
+        "--openapi-spec",
+        "${CLAUDE_PLUGIN_ROOT}/openapi/siweb360.yaml",
+        "--tag",
+        "Contactos",
+        "--tag",
+        "Presupuestos",
+        "--tag",
+        "Albaranes",
+        "--tag",
+        "Empleados",
+        "--tag",
+        "Facturas",
+        "--tag",
+        "Compras",
+        "--tag",
+        "Inventario",
+        "--tag",
+        "Contabilidad",
+        "--tag",
+        "Informes",
+        "--tag",
+        "Tickets",
+        "--tag",
+        "Control horario",
+        "--operation",
+        "get"
+      ],
+      "env": {
+        "API_HEADERS": "Authorization:Bearer ${SIWEB360_API_TOKEN}"
+      }
+    },
+    "siweb-auctions": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@ivotoby/openapi-mcp-server@1.18.0",
+        "--api-base-url",
+        "https://app.siweb360.com",
+        "--openapi-spec",
+        "${CLAUDE_PLUGIN_ROOT}/openapi/siweb360.yaml",
+        "--tag",
+        "Auctions",
+        "--tag",
+        "Auctions · Participants",
+        "--tag",
+        "Auctions · Lots",
+        "--tag",
+        "Auctions · Results",
+        "--tag",
+        "Auctions · Invoicing",
+        "--tag",
+        "Auctions · Seller documents",
+        "--tag",
+        "Auctions · Accounting settings",
+        "--operation",
+        "get"
+      ],
+      "env": {
+        "API_HEADERS": "Authorization:Bearer ${SIWEB360_API_TOKEN}"
+      }
+    }
+  }
+}
