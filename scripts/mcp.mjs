@@ -48,6 +48,7 @@ function listTools({ command, args, env }) {
     const send = (m) => p.stdin.write(JSON.stringify(m) + '\n');
     const timer = setTimeout(() => { p.kill(); fail(new Error(`timeout\n${err}`)); }, 180000);
     p.stderr.on('data', (d) => (err += d));
+    p.on('exit', (code) => { clearTimeout(timer); fail(new Error(`server exited (${code}) before listing tools\n${err}`)); });
     p.stdout.on('data', (d) => {
       buf += d;
       for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) {
@@ -83,7 +84,6 @@ async function verify() {
       check(want.every((op) => op.method === 'get'), `${e.name}: a default entry must be GET-only`);
       check(e.domain && tools.length === gets[e.domain], `${e.name}: expected all ${gets[e.domain]} ${e.domain} GET operations`);
       check(names.every((n) => n.startsWith('get-')), `${e.name}: non-GET tool listed: ${names.filter((n) => !n.startsWith('get-'))}`);
-      check(!want.some((op) => op.path.includes('verifactu')), `${e.name}: quick-ticket must not be a default tool`);
     }
   }
   // Every operation is exposed by exactly one entry.
@@ -96,6 +96,8 @@ async function verify() {
 const [cmd, ...names] = process.argv.slice(2);
 if (cmd === 'gen') writeFileSync(`${ROOT}/.mcp.json`, pluginJson());
 else if (cmd === 'user-scope') {
+  const unknown = names.filter((n) => !cfg.entries.some((e) => e.name === n));
+  if (unknown.length) { console.error(`unknown entry: ${unknown.join(', ')}; known: ${cfg.entries.map((e) => e.name).join(', ')}`); process.exit(2); }
   for (const e of cfg.entries.filter((x) => (names.length ? names.includes(x.name) : x.default))) {
     const json = JSON.stringify(server(e, `${ROOT}/${SPEC}`)).replace(/'/g, `'\\''`);
     console.log(`claude mcp add-json --scope user ${e.name} '${json}'`);

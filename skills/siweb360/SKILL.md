@@ -5,7 +5,7 @@ description: Query the Siweb360 / Sygna ERP and Auctions API through the siweb-e
 
 # Siweb360 / Sygna API (unofficial)
 
-Read-only by default. `siweb-erp` (41 tools) and `siweb-auctions` (14 tools) expose only GET operations.
+Read-only by default. `siweb-erp` and `siweb-auctions` expose only GET operations.
 Write tools exist only if the user added the opt-in entries `siweb-erp-write`, `siweb-auctions-write` or `siweb-verifactu`.
 
 ## Before answering
