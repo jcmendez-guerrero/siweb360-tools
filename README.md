@@ -4,27 +4,29 @@
 > The API description in `openapi/siweb360.yaml` was derived from Siweb360's public developer docs: <https://app.siweb360.com/developers>.
 > **Response schemas were inferred from published examples and may not match the live API.**
 
-A Claude Code plugin that exposes the Siweb360 / Sygna Public API (v1.5.0) through MCP, plus skills with workflow notes: `siweb360` for the shared rules, and one skill per API domain (`siweb360-contactos`, `-presupuestos`, `-albaranes`, `-empleados`, `-facturas`, `-compras`, `-inventario`, `-contabilidad`, `-informes`, `-tickets`, `-control-horario`, `-auctions`, `-club`). Each domain skill lists its tools, which entry serves them, and the business rules stated in the spec.
+A Claude Code plugin that exposes the Siweb360 / Sygna Public API (v1.5.0) through MCP, plus skills with workflow notes.
+The `siweb360` skill holds the shared rules, and there is one skill per API domain (`siweb360-contactos`, `-presupuestos`, `-albaranes`, `-empleados`, `-facturas`, `-compras`, `-inventario`, `-contabilidad`, `-informes`, `-tickets`, `-control-horario`, `-auctions`, `-club`). Each domain skill lists its tools, which entry serves them, and the business rules stated in the spec.
 
-
-| MCP entry | Default | Tools | What |
-|---|---|---|---|
-| `siweb-erp` | yes | 41 | ERP GET operations (facturas, presupuestos, albaranes, compras, contactos, inventario, control horario, informes…) |
-| `siweb-auctions` | yes | 14 | Auctions GET operations |
-| `siweb-erp-write` | opt-in | 35 | ERP POST/PUT/DELETE, **without** VeriFactu quick-ticket |
-| `siweb-club` | yes | 17 | Club GET operations (reservas, monedero, puntos, bonos, membresías) |
-| `siweb-auctions-write` | opt-in | 22 | Auctions POST/PUT |
-| `siweb-club-write` | opt-in | 3 | Club: create and cancel bookings, enrol in loyalty |
-| `siweb-verifactu` | opt-in | 1 | `POST /api/verifactu-external/quick-ticket` (creates VeriFactu tax records) |
+| MCP entry              | Default | Tools | What                                                                                                               |
+| ---------------------- | ------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
+| `siweb-erp`            | yes     | 41    | ERP GET operations (facturas, presupuestos, albaranes, compras, contactos, inventario, control horario, informes…) |
+| `siweb-auctions`       | yes     | 14    | Auctions GET operations                                                                                            |
+| `siweb-erp-write`      | opt-in  | 35    | ERP POST/PUT/DELETE, **without** VeriFactu quick-ticket                                                            |
+| `siweb-club`           | yes     | 17    | Club GET operations (reservas, monedero, puntos, bonos, membresías)                                                |
+| `siweb-auctions-write` | opt-in  | 22    | Auctions POST/PUT                                                                                                  |
+| `siweb-club-write`     | opt-in  | 3     | Club: create and cancel bookings, enrol in loyalty                                                                 |
+| `siweb-verifactu`      | opt-in  | 1     | `POST /api/verifactu-external/quick-ticket` (creates VeriFactu tax records)                                        |
 
 Every one of the spec's 133 operations is in exactly one entry. `node scripts/mcp.mjs verify` checks this.
 
 ## Requirements
+
 - Node.js 18+ with `npx` (the servers run through `npx`).
 - A Siweb360 / Sygna API token: Sygna → Configuración → API → select your company → Generar API Key.
 
 ## 1. Set the token (environment only)
-Secrets come **only** from environment variables. Never put a token in a file in this repo. Add these to your shell profile (for example `~/.zshrc`), then restart Claude Code:
+
+Secrets come **only** from environment variables. Never put a token in a file in this repository. Add these to your shell profile (for example `~/.zshrc`), then restart Claude Code:
 
 ```bash
 export SIWEB360_API_TOKEN='...'
@@ -35,7 +37,9 @@ Set `SIWEB360_VERIFACTU_KEY` only if you enable `siweb-verifactu`. It is a diffe
 If the variable is unset, Claude Code shows a missing-variable warning and API calls fail with 401.
 
 ## 2. Install
+
 ### As a plugin (recommended, user scope, works in every project)
+
 In a Claude Code session:
 
 ```text
@@ -47,7 +51,8 @@ From the shell: `claude plugin install siweb360-tools --marketplace jcmendez-gue
 The plugin installs the two read-only entries and the skills.
 
 ### Manually with `claude mcp add` (user scope)
-Clone the repo, then print the commands (they point at the spec inside your clone):
+
+Clone the repository, then print the commands (they point at the spec inside your clone):
 
 ```bash
 git clone https://github.com/jcmendez-guerrero/siweb360-tools.git && cd siweb360-tools
@@ -60,6 +65,7 @@ node scripts/mcp.mjs user-scope
 That prints one `claude mcp add-json --scope user <name> '<json>'` line per read-only entry. Run them. The JSON holds `${SIWEB360_API_TOKEN}` as a reference, never the value. The skills are not installed this way; use the plugin for that.
 
 ## Read-only by default, and how to enable writes
+
 The default entries only list GET operations. Writes are separate, opt-in entries, so you can approve them separately (for example, allow `siweb-erp` tools and keep `siweb-erp-write` on "ask"). To add them at user scope:
 
 ```bash
@@ -74,29 +80,32 @@ Run the printed commands. To remove an entry: `claude mcp remove --scope user si
 Write operations issue invoices, register payments, send emails, create VeriFactu records and settle auctions. Many of these have fiscal effects and are hard to undo.
 
 ## Limits and caveats
+
 - **Rate limit:** 1,000 requests per hour per token (from the spec). Filter on the server instead of paging through everything.
 - Base URL: `https://app.siweb360.com`. The spec also lists `https://sygna.es` for the same API. To use it, change `baseUrl` in `config/entries.json` and run `node scripts/mcp.mjs gen`.
 - Standard response: `{ "success": true, "data": ... }`. Schemas are inferred, as noted above.
 - Tool names come from the generator (for example `get-invoices-by-id`). Long ones are abbreviated (`get-actns-by-actn-id-prtcpnts-by-prtcpnt-id-invc`) to stay under the 64-character limit.
 
 ## Why `@ivotoby/openapi-mcp-server` (pinned to 1.18.0)
+
 Candidates were tested offline on spec v1.4.0, before the Club API was added (tool listing only, no API calls):
 
-| | `@ivotoby/openapi-mcp-server` 1.18.0 | `@openapi-mcp/server` 0.0.1 | FastMCP `from_openapi` 4.2.9 (Python) |
-|---|---|---|---|
-| Loads all 113 operations | yes | no: needs the Bun runtime and fails under Node | yes |
-| Filter by tag | yes, `--tag` (repeat for OR) | no | `RouteMap(tags=...)` needs **all** listed tags, so one domain takes custom code |
-| Filter by HTTP method | yes, `--operation` (repeat; `get,post` silently matches nothing) | no | yes |
-| Per-operation `x-verifactu-api-key` | no: headers apply to the whole server, so quick-ticket gets its own entry | no | not tested |
-| Tool names | from operationId, kebab-case, abbreviated (`get-contacts`, `pst-budgets`) | n/a | operationId (`getContacts`) |
-| Description size | summary + description: median 149, max 1,271 chars (all 113) | n/a | the same text |
+|                                     | `@ivotoby/openapi-mcp-server` 1.18.0                                      | `@openapi-mcp/server` 0.0.1                    | FastMCP `from_openapi` 4.2.9 (Python)                                           |
+| ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| Loads all 113 operations            | yes                                                                       | no: needs the Bun runtime and fails under Node | yes                                                                             |
+| Filter by tag                       | yes, `--tag` (repeat for OR)                                              | no                                             | `RouteMap(tags=...)` needs **all** listed tags, so one domain takes custom code |
+| Filter by HTTP method               | yes, `--operation` (repeat; `get,post` silently matches nothing)          | no                                             | yes                                                                             |
+| Per-operation `x-verifactu-api-key` | no: headers apply to the whole server, so quick-ticket gets its own entry | no                                             | not tested                                                                      |
+| Tool names                          | from operationId, kebab-case, abbreviated (`get-contacts`, `pst-budgets`) | n/a                                            | operationId (`getContacts`)                                                     |
+| Description size                    | summary + description: median 149, max 1,271 chars (all 113)              | n/a                                            | the same text                                                                   |
 
 It is the only one that filters by tag and by method with plain CLI flags, so no wrapper is needed. Its tag filters cannot drop one operation, so `siweb-erp-write` and `siweb-verifactu` use explicit tool lists (`--tools explicit --tool METHOD::path`), generated from the spec.
 
 The version is pinned in `config/entries.json`. `npx` still resolves the package's own dependency ranges, so pinning the top-level version does not freeze its dependencies.
 
-## Repo layout
-```
+## Repository layout
+
+```text
 .claude-plugin/plugin.json      plugin manifest
 .claude-plugin/marketplace.json single-plugin marketplace for /plugin install
 .mcp.json                       default read-only entries (generated, do not edit)
@@ -109,6 +118,7 @@ scripts/secret-scan.sh          blocks token-like strings; run by .githooks/pre-
 ```
 
 ## Development
+
 ```bash
 git config core.hooksPath .githooks
 ```
@@ -121,7 +131,10 @@ node scripts/mcp.mjs gen && node scripts/mcp.mjs verify
 claude plugin validate .
 ```
 
-`verify` starts each entry through `npx` with a dummy token and asks only for `tools/list`. It makes no Siweb360 API calls; `npx` does download packages from npm. It asserts each entry's tool count against the spec (41 ERP, 14 Auctions and 17 Club GET operations), checks that the default entries are GET-only and exclude quick-ticket, checks that every operation is in exactly one entry, checks that every tool appears exactly once in the domain skill tables with its real name, and checks that `.mcp.json` matches the config.
+`verify` starts each entry through `npx` with a dummy token and asks only for `tools/list`.
+It makes no Siweb360 API calls; `npx` does download packages from npm.
+It asserts each entry's tool count against the spec (41 ERP, 14 Auctions and 17 Club GET operations), checks that the default entries are GET-only and exclude quick-ticket, checks that every operation is in exactly one entry, checks that every tool appears exactly once in the domain skill tables with its real name, and checks that `.mcp.json` matches the config.
 
 ## License
+
 Code: [MIT](LICENSE). The API and the Siweb360/Sygna names belong to their owners.

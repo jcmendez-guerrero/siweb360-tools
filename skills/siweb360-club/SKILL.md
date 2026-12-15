@@ -8,37 +8,40 @@ description: Siweb360 / Sygna Club API (sports clubs) through the siweb-club MCP
 General rules (token, 1,000 requests/hour, `{ success, data }` envelope, inferred schemas, confirm every write): see the `siweb360` skill. Write tools exist only if the user added the opt-in entry shown in the table.
 
 ## Tools
-| Tool | Request | Entry | What |
-|---|---|---|---|
-| `lst-reservation-svcs` | `GET /reservations/services` | siweb-club | List bookable services (Reservations) |
-| `get-reservation-svc` | `GET /reservations/services/{id}` | siweb-club | Get a service (Reservations) |
-| `lst-reservation-resrcs` | `GET /reservations/resources` | siweb-club | List courts (Reservations) |
-| `get-reservation-availability` | `GET /reservations/availability` | siweb-club | Get free slots (Reservations) |
-| `lst-reservations` | `GET /reservations` | siweb-club | List bookings (Reservations) |
-| `crt-reservation` | `POST /reservations` | siweb-club-write | Create a booking (Reservations) |
-| `get-reservation` | `GET /reservations/{id}` | siweb-club | Get a booking (Reservations) |
-| `cancel-reservation` | `POST /reservations/{id}/cancel` | siweb-club-write | Cancel a booking (Reservations) |
-| `get-wallet` | `GET /wallet/{contactId}` | siweb-club | Get a player's wallet (Wallet) |
-| `get-loyalty-cfg` | `GET /loyalty/config` | siweb-club | Get the programme settings (Loyalty points) |
-| `lst-loyalty-members` | `GET /loyalty/members` | siweb-club | List enrolled members (Loyalty points) |
-| `enrol-loyalty-member` | `POST /loyalty/members` | siweb-club-write | Enrol a member (Loyalty points) |
-| `get-loyalty-member` | `GET /loyalty/members/{contactId}` | siweb-club | Get a member's balance (Loyalty points) |
-| `get-loyalty-member-movements` | `GET /loyalty/members/{contactId}/movements` | siweb-club | Get a member's point history (Loyalty points) |
-| `lst-vouchers` | `GET /vouchers` | siweb-club | List vouchers (Vouchers) |
-| `get-voucher` | `GET /vouchers/{code}` | siweb-club | Get a voucher (Vouchers) |
-| `get-voucher-movements` | `GET /vouchers/{code}/movements` | siweb-club | Get a voucher's movements (Vouchers) |
-| `lst-membership-plans` | `GET /memberships/plans` | siweb-club | List membership plans (Memberships) |
-| `lst-memberships` | `GET /memberships/members` | siweb-club | List members (Memberships) |
-| `get-membership` | `GET /memberships/members/{membershipId}` | siweb-club | Get a membership (Memberships) |
+
+| Tool                           | Request                                      | Entry            | What                                          |
+| ------------------------------ | -------------------------------------------- | ---------------- | --------------------------------------------- |
+| `lst-reservation-svcs`         | `GET /reservations/services`                 | siweb-club       | List bookable services (Reservations)         |
+| `get-reservation-svc`          | `GET /reservations/services/{id}`            | siweb-club       | Get a service (Reservations)                  |
+| `lst-reservation-resrcs`       | `GET /reservations/resources`                | siweb-club       | List courts (Reservations)                    |
+| `get-reservation-availability` | `GET /reservations/availability`             | siweb-club       | Get free slots (Reservations)                 |
+| `lst-reservations`             | `GET /reservations`                          | siweb-club       | List bookings (Reservations)                  |
+| `crt-reservation`              | `POST /reservations`                         | siweb-club-write | Create a booking (Reservations)               |
+| `get-reservation`              | `GET /reservations/{id}`                     | siweb-club       | Get a booking (Reservations)                  |
+| `cancel-reservation`           | `POST /reservations/{id}/cancel`             | siweb-club-write | Cancel a booking (Reservations)               |
+| `get-wallet`                   | `GET /wallet/{contactId}`                    | siweb-club       | Get a player's wallet (Wallet)                |
+| `get-loyalty-cfg`              | `GET /loyalty/config`                        | siweb-club       | Get the programme settings (Loyalty points)   |
+| `lst-loyalty-members`          | `GET /loyalty/members`                       | siweb-club       | List enrolled members (Loyalty points)        |
+| `enrol-loyalty-member`         | `POST /loyalty/members`                      | siweb-club-write | Enrol a member (Loyalty points)               |
+| `get-loyalty-member`           | `GET /loyalty/members/{contactId}`           | siweb-club       | Get a member's balance (Loyalty points)       |
+| `get-loyalty-member-movements` | `GET /loyalty/members/{contactId}/movements` | siweb-club       | Get a member's point history (Loyalty points) |
+| `lst-vouchers`                 | `GET /vouchers`                              | siweb-club       | List vouchers (Vouchers)                      |
+| `get-voucher`                  | `GET /vouchers/{code}`                       | siweb-club       | Get a voucher (Vouchers)                      |
+| `get-voucher-movements`        | `GET /vouchers/{code}/movements`             | siweb-club       | Get a voucher's movements (Vouchers)          |
+| `lst-membership-plans`         | `GET /memberships/plans`                     | siweb-club       | List membership plans (Memberships)           |
+| `lst-memberships`              | `GET /memberships/members`                   | siweb-club       | List members (Memberships)                    |
+| `get-membership`               | `GET /memberships/members/{membershipId}`    | siweb-club       | Get a membership (Memberships)                |
 
 Tool names don't always show the method: `crt-reservation`, `cancel-reservation` and `enrol-loyalty-member` are the three writes (`siweb-club-write`).
 
 ## Identifying a player (from the spec)
+
 - Every balance hangs off a Sygna `contact_id`. Sygna does not store the external platform's player ID.
 - Resolve the contact with the contacts tools (`siweb360-contactos`) first: search by email, or create one with `pst-contacts`.
 - A `contact_id` from another company returns 404 `CONTACT_NOT_FOUND`.
 
 ## How to use
+
 - "What does this player have?": `get-wallet` returns points, redeemable vouchers and membership credits in one call. Prefer it to three separate calls.
 - "Is there a free court?": `get-reservation-availability` needs `service_id` and `from` (YYYY-MM-DD). It already accounts for opening hours, bookings, capacity and lead times. The maximum range is 31 days. Get `service_id` from `lst-reservation-svcs`.
 - Bookings: `lst-reservations` defaults to the next 30 days. `get-reservation` on a group class also lists everyone enrolled.
@@ -46,6 +49,7 @@ Tool names don't always show the method: `crt-reservation`, `cancel-reservation`
 - A player's memberships: use `get-wallet`, because a membership only sometimes carries `contact_id`.
 
 ## Rules from the spec
+
 - **Modules:** reservations, vouchers and memberships need the club's `bookings` module; loyalty needs `loyalty`. 403 `MODULE_NOT_ENABLED` means the club hasn't contracted it, which is not the same as an empty list. In the wallet, `enabled: false` means the same.
 - **Errors carry a stable `code`** next to the HTTP status. Match on the code, not the message.
 - **Writes are limited to** booking, cancelling and enrolling in loyalty. Earning or redeeming points, issuing or redeeming vouchers and using membership credits happen in Sygna sales or bookings, not through this API.

@@ -1,0 +1,6 @@
+---
+# Don't report passed checks in output
+quiet: true
+# Vendored from Siweb's public docs: its schemas and examples are not ours to change.
+skip-path:
+  - openapi

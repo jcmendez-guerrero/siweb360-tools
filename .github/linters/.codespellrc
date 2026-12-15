@@ -1,0 +1,5 @@
+[codespell]
+check-hidden =
+skip = package-lock.json,*/package-lock.json,*/go.mod,*/go.sum,*.log,.git,./openapi
+# Spanish API terms used as skill triggers.
+ignore-words-list = cliente,clases,comision,historial,variante,variantes

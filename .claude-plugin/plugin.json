@@ -6,5 +6,13 @@
   "homepage": "https://github.com/jcmendez-guerrero/siweb360-tools",
   "repository": "https://github.com/jcmendez-guerrero/siweb360-tools",
   "license": "MIT",
-  "keywords": ["siweb360", "sygna", "erp", "auctions", "openapi", "mcp", "verifactu"]
+  "keywords": [
+    "siweb360",
+    "sygna",
+    "erp",
+    "auctions",
+    "openapi",
+    "mcp",
+    "verifactu"
+  ]
 }

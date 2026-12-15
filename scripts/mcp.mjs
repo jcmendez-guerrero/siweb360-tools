@@ -38,21 +38,23 @@ function server(e, specPath, headers = cfg.auth[e.auth]) {
   return { command: 'npx', args: ['-y', cfg.package, '--api-base-url', cfg.baseUrl, '--openapi-spec', specPath, ...filters], env: { API_HEADERS: headers } };
 }
 
-const pluginJson = () => JSON.stringify({ mcpServers: Object.fromEntries(
-  cfg.entries.filter((e) => e.default).map((e) => [e.name, server(e, `\${CLAUDE_PLUGIN_ROOT}/${SPEC}`)])) }, null, 2) + '\n';
+const pluginJson = () => `${JSON.stringify({ mcpServers: Object.fromEntries(
+  cfg.entries.filter((e) => e.default).map((e) => [e.name, server(e, `\${CLAUDE_PLUGIN_ROOT}/${SPEC}`)])) }, null, 2)}\n`;
 
 function listTools({ command, args, env }) {
   return new Promise((ok, fail) => {
     const p = spawn(command, args, { env: { ...process.env, ...env, VERBOSE: 'false' }, stdio: ['pipe', 'pipe', 'pipe'] });
     let buf = '', err = '';
-    const send = (m) => p.stdin.write(JSON.stringify(m) + '\n');
+    const send = (m) => p.stdin.write(`${JSON.stringify(m)}\n`);
     const timer = setTimeout(() => { p.kill(); fail(new Error(`timeout\n${err}`)); }, 180000);
     p.stderr.on('data', (d) => (err += d));
     p.on('exit', (code) => { clearTimeout(timer); fail(new Error(`server exited (${code}) before listing tools\n${err}`)); });
     p.stdout.on('data', (d) => {
       buf += d;
-      for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) {
-        let m; try { m = JSON.parse(buf.slice(0, i)); } catch { continue; }
+      for (let i = buf.indexOf('\n'); i >= 0; i = buf.indexOf('\n')) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        let m; try { m = JSON.parse(line); } catch { continue; }
         if (m.id === 1) { send({ jsonrpc: '2.0', method: 'notifications/initialized' }); send({ jsonrpc: '2.0', id: 2, method: 'tools/list' }); }
         if (m.id === 2) { clearTimeout(timer); p.kill(); m.error ? fail(new Error(JSON.stringify(m.error))) : ok(m.result.tools); }
       }
@@ -92,11 +94,11 @@ async function verify() {
 
   // Every listed tool is in exactly one domain skill's table, and every table row names a real tool.
   const rows = readdirSync(`${ROOT}/skills`).flatMap((d) =>
-    [...readFileSync(`${ROOT}/skills/${d}/SKILL.md`, 'utf8').matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]));
+    [...readFileSync(`${ROOT}/skills/${d}/SKILL.md`, 'utf8').matchAll(/^\| `([^`]+)` +\|/gm)].map((m) => m[1]));
   check(listed.every((n) => rows.filter((r) => r === n).length === 1), `tools missing from or repeated in skills: ${listed.filter((n) => rows.filter((r) => r === n).length !== 1)}`);
   check(rows.every((r) => listed.includes(r)), `skill tables name unknown tools: ${rows.filter((r) => !listed.includes(r))}`);
 
-  if (fails.length) { console.error('FAIL\n- ' + fails.join('\n- ')); process.exit(1); }
+  if (fails.length) { console.error(`FAIL\n- ${fails.join('\n- ')}`); process.exit(1); }
   console.log('OK');
 }
 

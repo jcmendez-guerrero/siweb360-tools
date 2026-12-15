@@ -8,15 +8,54 @@
     "verifactu": "x-verifactu-api-key:${SIWEB360_VERIFACTU_KEY}"
   },
   "entries": [
-    { "name": "siweb-erp", "default": true, "domain": "erp", "methods": ["get"], "auth": "bearer" },
-    { "name": "siweb-auctions", "default": true, "domain": "auctions", "methods": ["get"], "auth": "bearer" },
-    { "name": "siweb-club", "default": true, "domain": "club", "methods": ["get"], "auth": "bearer" },
     {
-      "name": "siweb-erp-write", "default": false, "domain": "erp", "methods": ["post", "put", "delete"], "auth": "bearer",
+      "name": "siweb-erp",
+      "default": true,
+      "domain": "erp",
+      "methods": ["get"],
+      "auth": "bearer"
+    },
+    {
+      "name": "siweb-auctions",
+      "default": true,
+      "domain": "auctions",
+      "methods": ["get"],
+      "auth": "bearer"
+    },
+    {
+      "name": "siweb-club",
+      "default": true,
+      "domain": "club",
+      "methods": ["get"],
+      "auth": "bearer"
+    },
+    {
+      "name": "siweb-erp-write",
+      "default": false,
+      "domain": "erp",
+      "methods": ["post", "put", "delete"],
+      "auth": "bearer",
       "excludeOperationIds": ["postVerifactuExternalQuickTicket"]
     },
-    { "name": "siweb-auctions-write", "default": false, "domain": "auctions", "methods": ["post", "put", "delete"], "auth": "bearer" },
-    { "name": "siweb-club-write", "default": false, "domain": "club", "methods": ["post", "put", "delete"], "auth": "bearer" },
-    { "name": "siweb-verifactu", "default": false, "operationIds": ["postVerifactuExternalQuickTicket"], "auth": "verifactu" }
+    {
+      "name": "siweb-auctions-write",
+      "default": false,
+      "domain": "auctions",
+      "methods": ["post", "put", "delete"],
+      "auth": "bearer"
+    },
+    {
+      "name": "siweb-club-write",
+      "default": false,
+      "domain": "club",
+      "methods": ["post", "put", "delete"],
+      "auth": "bearer"
+    },
+    {
+      "name": "siweb-verifactu",
+      "default": false,
+      "operationIds": ["postVerifactuExternalQuickTicket"],
+      "auth": "verifactu"
+    }
   ]
 }
