@@ -115,7 +115,8 @@ skills/siweb360/                shared rules + routing to the domain skills
 skills/siweb360-<domain>/       one skill per API domain (tool table + rules from the spec)
 scripts/mcp.mjs                 gen | verify | user-scope
 scripts/secret-scan.sh          blocks token-like strings; run by .githooks/pre-commit
-.github/workflows/ci.yml        lint (Super-Linter), verify, release on v* tags
+.github/workflows/ci.yml        lint (Super-Linter), verify, release-please
+release-please-config.json      release-please settings (.release-please-manifest.json holds the version)
 .github/linters/                Super-Linter configs (Checkov, jscpd, codespell)
 ```
 
@@ -141,21 +142,23 @@ It asserts each entry's tool count against the spec (41 ERP, 14 Auctions and 17 
 
 `.github/workflows/ci.yml` runs on every push to `main` and on every pull request:
 
-- **Lint:** [Super-Linter](https://github.com/super-linter/super-linter) v9 (slim image) on the whole repository, except the vendored spec and the generated `.mcp.json`.
+- **Lint:** [Super-Linter](https://github.com/super-linter/super-linter) v9 (slim image) on the whole repository, except the vendored spec, the generated `.mcp.json` and `CHANGELOG.md` (written by release-please).
   Prettier formats Markdown, JSON and YAML (`npx prettier@3.9.8 --write .`).
 - **Verify:** the secret scan and `node scripts/mcp.mjs verify`.
 
 Every action is pinned to a commit SHA.
 
-To release, bump `version` in `.claude-plugin/plugin.json`, commit, then push a matching tag:
+Releases are automated with [release-please](https://github.com/googleapis/release-please):
 
-```bash
-git tag v0.2.0 && git push origin v0.2.0
-```
+1. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/): `feat: …` bumps the minor version, `fix: …` the patch version, and `feat!: …` (or a `BREAKING CHANGE:` footer) the major version.
+   While the version is below 1.0.0, release-please bumps the minor version for breaking changes.
+   Other prefixes (`docs:`, `chore:`, `ci:`…) don't trigger a release.
+2. After lint and verify pass on `main`, the `release-please` job opens or updates a release PR.
+   It bumps `version.txt` and the `version` in `.claude-plugin/plugin.json`, and updates `CHANGELOG.md`.
+3. Merge the release PR to tag `vX.Y.Z` and publish the GitHub Release.
 
-The release job runs after lint and verify pass.
-It fails if the tag doesn't match `plugin.json`, and otherwise creates a GitHub Release with generated notes.
-Users get the new version from `main` when they update the plugin; the release records what changed.
+The release PR is opened with the workflow's own token, so GitHub does not run CI on it.
+It only changes versions and the changelog, and every commit in it already passed CI on `main`.
 
 ## License
 
