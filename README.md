@@ -115,6 +115,8 @@ skills/siweb360/                shared rules + routing to the domain skills
 skills/siweb360-<domain>/       one skill per API domain (tool table + rules from the spec)
 scripts/mcp.mjs                 gen | verify | user-scope
 scripts/secret-scan.sh          blocks token-like strings; run by .githooks/pre-commit
+.github/workflows/ci.yml        lint (Super-Linter), verify, release on v* tags
+.github/linters/                Super-Linter configs (Checkov, jscpd, codespell)
 ```
 
 ## Development
@@ -134,6 +136,26 @@ claude plugin validate .
 `verify` starts each entry through `npx` with a dummy token and asks only for `tools/list`.
 It makes no Siweb360 API calls; `npx` does download packages from npm.
 It asserts each entry's tool count against the spec (41 ERP, 14 Auctions and 17 Club GET operations), checks that the default entries are GET-only and exclude quick-ticket, checks that every operation is in exactly one entry, checks that every tool appears exactly once in the domain skill tables with its real name, and checks that `.mcp.json` matches the config.
+
+## CI and releases
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request:
+
+- **Lint:** [Super-Linter](https://github.com/super-linter/super-linter) v9 (slim image) on the whole repository, except the vendored spec and the generated `.mcp.json`.
+  Prettier formats Markdown, JSON and YAML (`npx prettier@3.9.8 --write .`).
+- **Verify:** the secret scan and `node scripts/mcp.mjs verify`.
+
+Every action is pinned to a commit SHA.
+
+To release, bump `version` in `.claude-plugin/plugin.json`, commit, then push a matching tag:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+The release job runs after lint and verify pass.
+It fails if the tag doesn't match `plugin.json`, and otherwise creates a GitHub Release with generated notes.
+Users get the new version from `main` when they update the plugin; the release records what changed.
 
 ## License
 
