@@ -69,14 +69,14 @@ async function verify() {
   check(readFileSync(`${ROOT}/.mcp.json`, 'utf8') === pluginJson(), '.mcp.json is stale: run `node scripts/mcp.mjs gen`');
 
   const gets = {};
-  ops.filter((op) => op.method === 'get').forEach((op) => (gets[domainOf(op)] = (gets[domainOf(op)] || 0) + 1));
+  for (const op of ops.filter((o) => o.method === 'get')) gets[domainOf(op)] = (gets[domainOf(op)] || 0) + 1;
   console.log(`spec: ${ops.length} operations; GET-only per domain: ${JSON.stringify(gets)}`);
 
   const seen = new Map();
   const listed = [];
   for (const e of cfg.entries) {
     const want = expected(e);
-    want.forEach((op) => seen.set(op.operationId, (seen.get(op.operationId) || 0) + 1));
+    for (const op of want) seen.set(op.operationId, (seen.get(op.operationId) || 0) + 1);
     const tools = await listTools(server(e, `${ROOT}/${SPEC}`, 'Authorization:Bearer verify-dummy'));
     const names = tools.map((t) => t.name);
     listed.push(...names);
