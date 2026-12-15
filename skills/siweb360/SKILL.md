@@ -1,12 +1,12 @@
 ---
 name: siweb360
-description: General rules for the Siweb360 / Sygna API through the siweb-erp and siweb-auctions MCP servers (token, rate limit, read-only default, write safety), and which domain skill to use. Use for any Siweb360 or Sygna request, or when the user asks which data the API exposes.
+description: General rules for the Siweb360 / Sygna API through the siweb-erp, siweb-auctions and siweb-club MCP servers (token, rate limit, read-only default, write safety), and which domain skill to use. Use for any Siweb360 or Sygna request, or when the user asks which data the API exposes.
 ---
 
 # Siweb360 / Sygna API (unofficial)
 
-Read-only by default. `siweb-erp` and `siweb-auctions` expose only GET operations.
-Write tools exist only if the user added the opt-in entries `siweb-erp-write`, `siweb-auctions-write` or `siweb-verifactu`.
+Read-only by default. `siweb-erp`, `siweb-auctions` and `siweb-club` expose only GET operations.
+Write tools exist only if the user added the opt-in entries `siweb-erp-write`, `siweb-auctions-write`, `siweb-club-write` or `siweb-verifactu`.
 
 ## Rules for every domain
 - Find IDs with a list tool first, then call the detail tool.
@@ -30,5 +30,4 @@ Write tools exist only if the user added the opt-in entries `siweb-erp-write`, `
 | Tickets, Veri*Factu quick ticket | `siweb360-tickets` |
 | Control horario | `siweb360-control-horario` |
 | Auctions (subastas) | `siweb360-auctions` |
-
-The Siweb docs also describe a Club API (reservations, wallet, loyalty, vouchers, memberships). It is **not** in this plugin's spec, so no tools exist for it.
+| Club (reservas, monedero, puntos, bonos, membresías) | `siweb360-club` |

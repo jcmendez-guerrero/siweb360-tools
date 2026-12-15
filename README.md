@@ -4,19 +4,20 @@
 > The API description in `openapi/siweb360.yaml` was derived from Siweb360's public developer docs: <https://app.siweb360.com/developers>.
 > **Response schemas were inferred from published examples and may not match the live API.**
 
-A Claude Code plugin that exposes the Siweb360 / Sygna Public API (v1.4.0) through MCP, plus skills with workflow notes: `siweb360` for the shared rules, and one skill per API domain (`siweb360-contactos`, `-presupuestos`, `-albaranes`, `-empleados`, `-facturas`, `-compras`, `-inventario`, `-contabilidad`, `-informes`, `-tickets`, `-control-horario`, `-auctions`). Each domain skill lists its tools, which entry serves them, and the business rules stated in the spec.
+A Claude Code plugin that exposes the Siweb360 / Sygna Public API (v1.5.0) through MCP, plus skills with workflow notes: `siweb360` for the shared rules, and one skill per API domain (`siweb360-contactos`, `-presupuestos`, `-albaranes`, `-empleados`, `-facturas`, `-compras`, `-inventario`, `-contabilidad`, `-informes`, `-tickets`, `-control-horario`, `-auctions`, `-club`). Each domain skill lists its tools, which entry serves them, and the business rules stated in the spec.
 
-The Siweb docs also describe a **Club API** (reservations, wallet, loyalty, vouchers, memberships). It is not in `openapi/siweb360.yaml`, so this plugin has no tools or skill for it yet.
 
 | MCP entry | Default | Tools | What |
 |---|---|---|---|
 | `siweb-erp` | yes | 41 | ERP GET operations (facturas, presupuestos, albaranes, compras, contactos, inventario, control horario, informes…) |
 | `siweb-auctions` | yes | 14 | Auctions GET operations |
 | `siweb-erp-write` | opt-in | 35 | ERP POST/PUT/DELETE, **without** VeriFactu quick-ticket |
+| `siweb-club` | yes | 17 | Club GET operations (reservas, monedero, puntos, bonos, membresías) |
 | `siweb-auctions-write` | opt-in | 22 | Auctions POST/PUT |
+| `siweb-club-write` | opt-in | 3 | Club: create and cancel bookings, enrol in loyalty |
 | `siweb-verifactu` | opt-in | 1 | `POST /api/verifactu-external/quick-ticket` (creates VeriFactu tax records) |
 
-Every one of the spec's 113 operations is in exactly one entry. `node scripts/mcp.mjs verify` checks this.
+Every one of the spec's 133 operations is in exactly one entry. `node scripts/mcp.mjs verify` checks this.
 
 ## Requirements
 - Node.js 18+ with `npx` (the servers run through `npx`).
@@ -79,7 +80,7 @@ Write operations issue invoices, register payments, send emails, create VeriFact
 - Tool names come from the generator (for example `get-invoices-by-id`). Long ones are abbreviated (`get-actns-by-actn-id-prtcpnts-by-prtcpnt-id-invc`) to stay under the 64-character limit.
 
 ## Why `@ivotoby/openapi-mcp-server` (pinned to 1.18.0)
-Candidates were tested offline on this spec (tool listing only, no API calls):
+Candidates were tested offline on spec v1.4.0, before the Club API was added (tool listing only, no API calls):
 
 | | `@ivotoby/openapi-mcp-server` 1.18.0 | `@openapi-mcp/server` 0.0.1 | FastMCP `from_openapi` 4.2.9 (Python) |
 |---|---|---|---|
@@ -100,7 +101,7 @@ The version is pinned in `config/entries.json`. `npx` still resolves the package
 .claude-plugin/marketplace.json single-plugin marketplace for /plugin install
 .mcp.json                       default read-only entries (generated, do not edit)
 config/entries.json             source of truth: entries, filters, auth header templates
-openapi/siweb360.yaml           the spec (OpenAPI 3.0.3, v1.4.0)
+openapi/siweb360.yaml           the spec (OpenAPI 3.0.3, v1.5.0)
 skills/siweb360/                shared rules + routing to the domain skills
 skills/siweb360-<domain>/       one skill per API domain (tool table + rules from the spec)
 scripts/mcp.mjs                 gen | verify | user-scope
@@ -120,7 +121,7 @@ node scripts/mcp.mjs gen && node scripts/mcp.mjs verify
 claude plugin validate .
 ```
 
-`verify` starts each entry through `npx` with a dummy token and asks only for `tools/list`. It makes no Siweb360 API calls; `npx` does download packages from npm. It asserts each entry's tool count against the spec (ERP 41 and Auctions 14 GET operations), checks that the default entries are GET-only and exclude quick-ticket, checks that every operation is in exactly one entry, checks that every tool appears exactly once in the domain skill tables with its real name, and checks that `.mcp.json` matches the config.
+`verify` starts each entry through `npx` with a dummy token and asks only for `tools/list`. It makes no Siweb360 API calls; `npx` does download packages from npm. It asserts each entry's tool count against the spec (41 ERP, 14 Auctions and 17 Club GET operations), checks that the default entries are GET-only and exclude quick-ticket, checks that every operation is in exactly one entry, checks that every tool appears exactly once in the domain skill tables with its real name, and checks that `.mcp.json` matches the config.
 
 ## License
 Code: [MIT](LICENSE). The API and the Siweb360/Sygna names belong to their owners.

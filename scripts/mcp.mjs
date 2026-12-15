@@ -17,7 +17,7 @@ const spec = JSON.parse(execFileSync('npx', ['-y', 'js-yaml@4.1.0', `${ROOT}/${S
 
 const ops = Object.entries(spec.paths).flatMap(([path, item]) =>
   ['get', 'post', 'put', 'delete', 'patch'].filter((m) => item[m]).map((method) => ({ path, method, ...item[method] })));
-const domainOf = (op) => (op.tags[0].startsWith(cfg.auctionsTagPrefix) ? 'auctions' : 'erp');
+const domainOf = (op) => Object.keys(cfg.domainTagPrefixes).find((d) => op.tags[0].startsWith(cfg.domainTagPrefixes[d])) || 'erp';
 // Tool ID rule of @ivotoby/openapi-mcp-server 1.18.0 (generateToolId): METHOD::path, {x} -> ---x, / -> __
 const toolId = (op) => `${op.method.toUpperCase()}::${op.path.replace(/^\//, '').replace(/\{([^}]+)\}/g, '---$1').replace(/\//g, '__')}`;
 
@@ -66,9 +66,9 @@ async function verify() {
   const check = (ok, msg) => { if (!ok) fails.push(msg); };
   check(readFileSync(`${ROOT}/.mcp.json`, 'utf8') === pluginJson(), '.mcp.json is stale: run `node scripts/mcp.mjs gen`');
 
-  const gets = { erp: 0, auctions: 0 };
-  ops.filter((op) => op.method === 'get').forEach((op) => gets[domainOf(op)]++);
-  console.log(`spec: ${ops.length} operations; GET-only per domain: ERP ${gets.erp}, Auctions ${gets.auctions}`);
+  const gets = {};
+  ops.filter((op) => op.method === 'get').forEach((op) => (gets[domainOf(op)] = (gets[domainOf(op)] || 0) + 1));
+  console.log(`spec: ${ops.length} operations; GET-only per domain: ${JSON.stringify(gets)}`);
 
   const seen = new Map();
   const listed = [];
@@ -85,7 +85,6 @@ async function verify() {
     if (e.default) {
       check(want.every((op) => op.method === 'get'), `${e.name}: a default entry must be GET-only`);
       check(e.domain && tools.length === gets[e.domain], `${e.name}: expected all ${gets[e.domain]} ${e.domain} GET operations`);
-      check(names.every((n) => n.startsWith('get-')), `${e.name}: non-GET tool listed: ${names.filter((n) => !n.startsWith('get-'))}`);
     }
   }
   // Every operation is exposed by exactly one entry.

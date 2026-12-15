@@ -67,6 +67,32 @@
       "env": {
         "API_HEADERS": "Authorization:Bearer ${SIWEB360_API_TOKEN}"
       }
+    },
+    "siweb-club": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@ivotoby/openapi-mcp-server@1.18.0",
+        "--api-base-url",
+        "https://app.siweb360.com",
+        "--openapi-spec",
+        "${CLAUDE_PLUGIN_ROOT}/openapi/siweb360.yaml",
+        "--tag",
+        "Clubs · Reservations",
+        "--tag",
+        "Clubs · Wallet",
+        "--tag",
+        "Clubs · Loyalty points",
+        "--tag",
+        "Clubs · Vouchers",
+        "--tag",
+        "Clubs · Memberships",
+        "--operation",
+        "get"
+      ],
+      "env": {
+        "API_HEADERS": "Authorization:Bearer ${SIWEB360_API_TOKEN}"
+      }
     }
   }
 }

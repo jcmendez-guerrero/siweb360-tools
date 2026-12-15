@@ -5,7 +5,7 @@
     {
       "name": "siweb360-tools",
       "source": "./",
-      "description": "Unofficial, read-only MCP access to the Siweb360 / Sygna Public API, plus a workflow skill."
+      "description": "Unofficial, read-only MCP access to the Siweb360 / Sygna Public API (ERP, Auctions and Club), plus workflow skills."
     }
   ]
 }

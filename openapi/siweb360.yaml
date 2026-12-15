@@ -1,13 +1,14 @@
 openapi: 3.0.3
 info:
   title: Siweb360 / Sygna Public API
-  version: 1.4.0
+  version: 1.5.0
   description: 'API de integración de Siweb360 (misma API que Sygna): accede a los datos de tu empresa desde aplicaciones
     externas.
 
 
     Documento OpenAPI generado a partir de la documentación pública en https://app.siweb360.com/developers y https://app.siweb360.com/developers/auctions
-    (revisado el 10 de diciembre de 2026). Los esquemas de respuesta se infieren de los ejemplos publicados.
+    y https://sygna.es/developers/clubs (revisado el 15 de diciembre de 2026). Los esquemas de respuesta se infieren de los
+    ejemplos publicados.
 
 
     **Autenticación:** todas las solicitudes requieren `Authorization: Bearer YOUR_API_TOKEN`. Obtén el token en Sygna → Configuración
@@ -242,6 +243,29 @@ tags:
 
     Documents created by this API are drafts. Issue invoices with `POST /api/public/invoices/{id}/issue`; the consignor purchase
     is posted from Sygna.'
+- name: Clubs · Reservations
+  description: '**Club API** — the club''s courts, bookable services, free slots and bookings. The only part of the Club API
+    that writes bookings. Requires the `bookings` module.
+
+
+    The Club API exposes what Sygna already manages, calling the same services as the Sygna panel. Writing is limited to booking/cancelling
+    and enrolling a contact into the loyalty programme. Every balance hangs off a Sygna `contact_id`: resolve it once with
+    the contacts API (search by email, or create with `POST /api/public/contacts`) and cache the mapping. A contact_id from
+    another company returns 404. Errors carry a stable `code` next to the HTTP status — match on the code.'
+- name: Clubs · Wallet
+  description: The three balances a player can hold at a club (loyalty points, vouchers, membership credits) in a single call.
+- name: Clubs · Loyalty points
+  description: 'The club''s points programme: rules, enrolled members, balances and ledger. Requires the `loyalty` module.
+    A member earns `earn_rate` points per euro of taxable base (after discounts, before VAT); each point is worth `point_value`
+    euros, and a sale can only be covered up to `max_redeem_percent`. Points are earned and redeemed at the point of sale
+    in Sygna.'
+- name: Clubs · Vouchers
+  description: 'Gift cards and prepayments for the club''s bookable services (a pot of money in cents, not a number of sessions).
+    Requires the `bookings` module. `status` can still say active after expiry: use `is_redeemable`. A `prepayment` voucher
+    tied to a contact can only be redeemed by that contact; a `gift_card` can be handed over.'
+- name: Clubs · Memberships
+  description: Monthly plans that grant credits for group bookings. Requires the `bookings` module. `credits` always refers
+    to the period in force today and is null when there is no open period. Payment details are never returned.
 paths:
   /api/public/contacts:
     get:
@@ -5672,15 +5696,14 @@ paths:
                 $ref: '#/components/schemas/Error'
   /api/public/inventory/variants/{id}/barcodes:
     get:
-      tags: &id001
+      tags:
       - Inventario
       summary: Listar los códigos de barras (EAN) de una variante
       operationId: getInventoryVariantsByIdBarcodes
       description: 'Todos los códigos de la variante. Los EAN no son un campo de la variante: cada código es una fila, y uno
         de ellos es el principal (is_primary), que es el que sale en la ficha, en las etiquetas y en la tienda.'
       parameters:
-      - &id002
-        name: id
+      - name: id
         in: path
         required: true
         description: ID de la variante (path parameter)
@@ -5698,38 +5721,43 @@ paths:
                     type: boolean
                   data:
                     type: array
-                    items: &id003
+                    items:
                       $ref: '#/components/schemas/VariantBarcode'
               example:
                 success: true
                 data:
-                - &id008
-                  id: 501
+                - id: 501
                   variant_id: 8812
                   barcode: '8412345678905'
                   code_type: EAN13
                   supplier_contact_id: null
                   is_primary: true
-        '401': &id004
+        '401':
           description: Token inválido o ausente
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '404': &id005
+        '404':
           description: Recurso no encontrado
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
     post:
-      tags: *id001
+      tags:
+      - Inventario
       summary: Añadir un código de barras
       operationId: postInventoryVariantsByIdBarcodes
       description: Añade un código más sin tocar los que la variante ya tenía, para productos que llevan varios (por ejemplo
         uno por proveedor). Con is_primary=true pasa a ser el principal y el anterior deja de serlo.
       parameters:
-      - *id002
+      - name: id
+        in: path
+        required: true
+        description: ID de la variante (path parameter)
+        schema:
+          type: integer
       requestBody:
         required: true
         content:
@@ -5737,10 +5765,10 @@ paths:
             schema:
               type: object
               properties:
-                barcode: &id006
+                barcode:
                   type: string
                   description: El código, p. ej. 8412345678905
-                code_type: &id007
+                code_type:
                   type: string
                   description: Tipo de código (EAN13, UPC, CODE128…), solo informativo
                 supplier_contact_id:
@@ -5766,7 +5794,8 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  data: *id003
+                  data:
+                    $ref: '#/components/schemas/VariantBarcode'
               example:
                 success: true
                 data:
@@ -5776,15 +5805,25 @@ paths:
                   code_type: EAN13
                   supplier_contact_id: 905
                   is_primary: false
-        '400': &id009
+        '400':
           description: Datos de entrada inválidos
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '401': *id004
-        '404': *id005
-        '409': &id010
+        '401':
+          description: Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
           description: El código ya pertenece a otra variante de la empresa (la respuesta indica cuál)
           content:
             application/json:
@@ -5792,7 +5831,8 @@ paths:
                 $ref: '#/components/schemas/Error'
   /api/public/inventory/variants/{id}/barcode:
     put:
-      tags: *id001
+      tags:
+      - Inventario
       summary: Fijar el código de barras (EAN) principal
       operationId: putInventoryVariantsByIdBarcode
       description: 'La vía corta para sincronizar EAN desde otro sistema: si la variante ya tenía un EAN principal se sustituye,
@@ -5800,7 +5840,12 @@ paths:
         principal. El código se normaliza (se le quitan espacios y guiones) y es único dentro de la empresa: si ya pertenece
         a otra variante se devuelve 409 indicando cuál. También acepta POST, para integraciones que solo envían GET y POST.'
       parameters:
-      - *id002
+      - name: id
+        in: path
+        required: true
+        description: ID de la variante (path parameter)
+        schema:
+          type: integer
       requestBody:
         required: true
         content:
@@ -5808,8 +5853,12 @@ paths:
             schema:
               type: object
               properties:
-                barcode: *id006
-                code_type: *id007
+                barcode:
+                  type: string
+                  description: El código, p. ej. 8412345678905
+                code_type:
+                  type: string
+                  description: Tipo de código (EAN13, UPC, CODE128…), solo informativo
                 supplier_contact_id:
                   type: integer
                   description: ID del contacto proveedor, si el código es suyo y no tuyo
@@ -5828,25 +5877,57 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  data: *id003
+                  data:
+                    $ref: '#/components/schemas/VariantBarcode'
               example:
                 success: true
-                data: *id008
-        '400': *id009
-        '401': *id004
-        '404': *id005
-        '409': *id010
+                data:
+                  id: 501
+                  variant_id: 8812
+                  barcode: '8412345678905'
+                  code_type: EAN13
+                  supplier_contact_id: null
+                  is_primary: true
+        '400':
+          description: Datos de entrada inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: El código ya pertenece a otra variante de la empresa (la respuesta indica cuál)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/public/inventory/variants/{id}/barcodes/{barcode_id}:
     put:
-      tags: *id001
+      tags:
+      - Inventario
       summary: Actualizar un código de barras
       operationId: putInventoryVariantsByIdBarcodesByBarcodeId
       description: Cambia un código concreto de la variante (el barcode_id sale del listado). Si el código nuevo ya está en
         otra variante se devuelve 409. También acepta POST, para integraciones que solo envían GET y POST.
       parameters:
-      - *id002
-      - &id011
-        name: barcode_id
+      - name: id
+        in: path
+        required: true
+        description: ID de la variante (path parameter)
+        schema:
+          type: integer
+      - name: barcode_id
         in: path
         required: true
         description: ID de la fila del código (path parameter); sale del listado
@@ -5884,23 +5965,61 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  data: *id003
+                  data:
+                    $ref: '#/components/schemas/VariantBarcode'
               example:
                 success: true
-                data: *id008
-        '400': *id009
-        '401': *id004
-        '404': *id005
-        '409': *id010
+                data:
+                  id: 501
+                  variant_id: 8812
+                  barcode: '8412345678905'
+                  code_type: EAN13
+                  supplier_contact_id: null
+                  is_primary: true
+        '400':
+          description: Datos de entrada inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: El código ya pertenece a otra variante de la empresa (la respuesta indica cuál)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     delete:
-      tags: *id001
+      tags:
+      - Inventario
       summary: Borrar un código de barras
       operationId: deleteInventoryVariantsByIdBarcodesByBarcodeId
       description: Elimina ese código de la variante. No borra el producto ni la variante. También se puede llamar con POST
         a /variants/{id}/barcodes/{barcode_id}/delete.
       parameters:
-      - *id002
-      - *id011
+      - name: id
+        in: path
+        required: true
+        description: ID de la variante (path parameter)
+        schema:
+          type: integer
+      - name: barcode_id
+        in: path
+        required: true
+        description: ID de la fila del código (path parameter); sale del listado
+        schema:
+          type: integer
       responses:
         '200':
           description: Operación correcta
@@ -5911,15 +6030,32 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  data: *id003
+                  data:
+                    $ref: '#/components/schemas/VariantBarcode'
                   message:
                     type: string
               example:
                 success: true
                 message: Código de barras eliminado
-                data: *id008
-        '401': *id004
-        '404': *id005
+                data:
+                  id: 501
+                  variant_id: 8812
+                  barcode: '8412345678905'
+                  code_type: EAN13
+                  supplier_contact_id: null
+                  is_primary: true
+        '401':
+          description: Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/public/inventory/products/{id}/suppliers:
     get:
       tags:
@@ -14102,6 +14238,2521 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/public/reservations/services:
+    get:
+      tags:
+      - Clubs · Reservations
+      summary: List bookable services
+      description: Court rentals, lessons, clinics and events, with their duration, capacity and price.
+      operationId: listReservationServices
+      parameters:
+      - name: with_resources
+        in: query
+        required: false
+        description: true to include the courts each service can be played on
+        schema:
+          type: boolean
+      - name: only_public
+        in: query
+        required: false
+        description: true to return only services published to customers
+        schema:
+          type: boolean
+      - name: include_inactive
+        in: query
+        required: false
+        description: true to include archived services
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: number
+                        name:
+                          type: string
+                        slug:
+                          type: string
+                        type:
+                          type: string
+                        description:
+                          nullable: true
+                        duration_min:
+                          type: number
+                        capacity:
+                          type: number
+                        price_cents:
+                          type: number
+                        currency:
+                          type: string
+                        payment_policy:
+                          type: string
+                        requires_resource:
+                          type: boolean
+                        blocks_full_capacity:
+                          type: boolean
+                        min_lead_time_min:
+                          type: number
+                        max_lead_time_days:
+                          type: number
+                        cancellation_policy:
+                          nullable: true
+                        is_public:
+                          type: boolean
+                        active:
+                          type: boolean
+                        color:
+                          type: string
+              example:
+                success: true
+                data:
+                - id: 1651
+                  name: Alquiler de pista 60 min
+                  slug: alquiler-de-pista-60-min
+                  type: resource_rental
+                  description: null
+                  duration_min: 60
+                  capacity: 1
+                  price_cents: 1600
+                  currency: EUR
+                  payment_policy: none
+                  requires_resource: true
+                  blocks_full_capacity: false
+                  min_lead_time_min: 0
+                  max_lead_time_days: 60
+                  cancellation_policy: null
+                  is_public: true
+                  active: true
+                  color: '#2563eb'
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/reservations/services/{id}:
+    get:
+      tags:
+      - Clubs · Reservations
+      summary: Get a service
+      description: One service with the full list of courts it can be played on.
+      operationId: getReservationService
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Service id
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: number
+                      name:
+                        type: string
+                      slug:
+                        type: string
+                      type:
+                        type: string
+                      duration_min:
+                        type: number
+                      capacity:
+                        type: number
+                      price_cents:
+                        type: number
+                      currency:
+                        type: string
+                      payment_policy:
+                        type: string
+                      requires_resource:
+                        type: boolean
+                      blocks_full_capacity:
+                        type: boolean
+                      is_public:
+                        type: boolean
+                      active:
+                        type: boolean
+                      resources:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: number
+                            name:
+                              type: string
+                            kind:
+                              type: string
+                            capacity:
+                              type: number
+                            active:
+                              type: boolean
+              example:
+                success: true
+                data:
+                  id: 1654
+                  name: Clase en grupo (4 alumnos)
+                  slug: clase-en-grupo-4-alumnos
+                  type: group_class
+                  duration_min: 90
+                  capacity: 4
+                  price_cents: 1800
+                  currency: EUR
+                  payment_policy: none
+                  requires_resource: true
+                  blocks_full_capacity: false
+                  is_public: true
+                  active: true
+                  resources:
+                  - id: 912
+                    name: Pista 1 · Indoor cristal
+                    kind: asset
+                    capacity: 1
+                    active: true
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Service not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/reservations/resources:
+    get:
+      tags:
+      - Clubs · Reservations
+      summary: List courts
+      description: 'Every bookable resource of the club: courts, rooms, equipment.'
+      operationId: listReservationResources
+      parameters:
+      - name: include_inactive
+        in: query
+        required: false
+        description: true to include archived courts
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: number
+                        name:
+                          type: string
+                        kind:
+                          type: string
+                        capacity:
+                          type: number
+                        description:
+                          nullable: true
+                        color:
+                          type: string
+                        active:
+                          type: boolean
+              example:
+                success: true
+                data:
+                - id: 912
+                  name: Pista 1 · Indoor cristal
+                  kind: asset
+                  capacity: 1
+                  description: null
+                  color: '#2563eb'
+                  active: true
+                - id: 915
+                  name: Pista 4 · Exterior
+                  kind: asset
+                  capacity: 1
+                  description: null
+                  color: '#f59e0b'
+                  active: true
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/reservations/availability:
+    get:
+      tags:
+      - Clubs · Reservations
+      summary: Get free slots
+      description: 'Open slots for a service, court by court, already accounting for opening hours, existing bookings, capacity
+        and the service''s lead times. Maximum range: 31 days.'
+      operationId: getReservationAvailability
+      parameters:
+      - name: service_id
+        in: query
+        required: true
+        description: Service to check
+        schema:
+          type: integer
+      - name: from
+        in: query
+        required: true
+        description: First day, YYYY-MM-DD
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        description: Last day, YYYY-MM-DD. Defaults to from
+        schema:
+          type: string
+          format: date
+      - name: resource_id
+        in: query
+        required: false
+        description: Limit to one court
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      service:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          name:
+                            type: string
+                          duration_min:
+                            type: number
+                          capacity:
+                            type: number
+                      timezone:
+                        type: string
+                      from:
+                        type: string
+                        format: date
+                      to:
+                        type: string
+                        format: date
+                      slots:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            service_id:
+                              type: number
+                            resource_id:
+                              type: number
+                            resource:
+                              type: object
+                              properties:
+                                id:
+                                  type: number
+                                name:
+                                  type: string
+                                kind:
+                                  type: string
+                            start_at:
+                              type: string
+                              format: date-time
+                            end_at:
+                              type: string
+                              format: date-time
+                            remaining_capacity:
+                              type: number
+                            total_capacity:
+                              type: number
+                            type:
+                              type: string
+              example:
+                success: true
+                data:
+                  service:
+                    id: 1651
+                    name: Alquiler de pista 60 min
+                    duration_min: 60
+                    capacity: 1
+                  timezone: Europe/Madrid
+                  from: '2026-11-18'
+                  to: '2026-11-18'
+                  slots:
+                  - service_id: 1651
+                    resource_id: 912
+                    resource:
+                      id: 912
+                      name: Pista 1 · Indoor cristal
+                      kind: asset
+                    start_at: '2026-11-18T07:00:00.000Z'
+                    end_at: '2026-11-18T08:00:00.000Z'
+                    remaining_capacity: 1
+                    total_capacity: 1
+                    type: resource_rental
+        '400':
+          description: Invalid range (max 31 days) or missing parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/reservations:
+    get:
+      tags:
+      - Clubs · Reservations
+      summary: List bookings
+      description: Bookings in a date range. With no range, the next 30 days.
+      operationId: listReservations
+      parameters:
+      - name: from
+        in: query
+        required: false
+        description: YYYY-MM-DD. Defaults to today
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        description: YYYY-MM-DD. Defaults to from + 30 days
+        schema:
+          type: string
+          format: date
+      - name: service_id
+        in: query
+        required: false
+        description: Only this service
+        schema:
+          type: integer
+      - name: resource_id
+        in: query
+        required: false
+        description: Only this court
+        schema:
+          type: integer
+      - name: contact_id
+        in: query
+        required: false
+        description: Only this player
+        schema:
+          type: integer
+      - name: status
+        in: query
+        required: false
+        description: pending_payment | confirmed | cancelled | completed | no_show
+        schema:
+          type: string
+          enum:
+          - pending_payment
+          - confirmed
+          - cancelled
+          - completed
+          - no_show
+      - name: limit
+        in: query
+        required: false
+        description: Default 200, max 500
+        schema:
+          type: integer
+          default: 200
+          maximum: 500
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: number
+                        status:
+                          type: string
+                        service_id:
+                          type: number
+                        service:
+                          type: object
+                          properties:
+                            id:
+                              type: number
+                            name:
+                              type: string
+                            type:
+                              type: string
+                            duration_min:
+                              type: number
+                        resource_id:
+                          type: number
+                        resource:
+                          type: object
+                          properties:
+                            id:
+                              type: number
+                            name:
+                              type: string
+                            kind:
+                              type: string
+                        start_at:
+                          type: string
+                          format: date-time
+                        end_at:
+                          type: string
+                          format: date-time
+                        capacity:
+                          type: number
+                        customer:
+                          type: object
+                          properties:
+                            contact_id:
+                              type: number
+                            name:
+                              type: string
+                            email:
+                              type: string
+                            phone:
+                              type: string
+                        notes:
+                          nullable: true
+                        source:
+                          type: string
+                        paid_amount_cents:
+                          type: number
+                        cancelled_at:
+                          nullable: true
+                        cancellation_reason:
+                          nullable: true
+                        parent_appointment_id:
+                          nullable: true
+                        created_at:
+                          type: string
+                          format: date-time
+                  pagination:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      from:
+                        type: string
+                        format: date
+                      to:
+                        type: string
+                        format: date
+              example:
+                success: true
+                data:
+                - id: 114165
+                  status: confirmed
+                  service_id: 1652
+                  service:
+                    id: 1652
+                    name: Alquiler de pista 90 min
+                    type: resource_rental
+                    duration_min: 90
+                  resource_id: 914
+                  resource:
+                    id: 914
+                    name: Pista 3 · Indoor panorámica
+                    kind: asset
+                  start_at: '2026-11-18T13:30:00+00:00'
+                  end_at: '2026-11-18T15:00:00+00:00'
+                  capacity: 1
+                  customer:
+                    contact_id: 324032
+                    name: Marta Ruiz
+                    email: marta@example.com
+                    phone: '600112233'
+                  notes: null
+                  source: widget
+                  paid_amount_cents: 2400
+                  cancelled_at: null
+                  cancellation_reason: null
+                  parent_appointment_id: null
+                  created_at: '2026-11-16T11:44:45.524Z'
+                pagination:
+                  total: 42
+                  limit: 200
+                  from: '2026-11-16'
+                  to: '2026-12-16'
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - Clubs · Reservations
+      summary: Create a booking
+      description: 'Books a court or enrols a player in a class. Capacity, opening hours and lead times are validated exactly
+        as in the Sygna panel.
+
+
+        **Two kinds of booking:** a court rental or a private lesson creates one booking for one customer. A group class or
+        an event enrols the player into the session starting at that time — creating the session first if nobody had booked
+        it yet. The endpoint branches on the service''s type; the response of a group booking carries the session''s participants.
+        Packs and night stays are not bookable through this API (`UNSUPPORTED_SERVICE_TYPE`).
+
+
+        **Notifications are off by default:** no email or SMS is sent unless `send_notifications: true`.'
+      operationId: createReservation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                service_id:
+                  type: integer
+                  description: Service to book
+                start_at:
+                  type: string
+                  format: date-time
+                  description: ISO 8601 start, e.g. 2026-11-18T18:00:00Z
+                customer_name:
+                  type: string
+                  description: Player name
+                customer_email:
+                  type: string
+                  format: email
+                  description: Player email
+                customer_phone:
+                  type: string
+                  description: Player phone. Required if the club set it as mandatory
+                contact_id:
+                  type: integer
+                  description: Link the booking to an existing Sygna contact
+                resource_id:
+                  type: integer
+                  description: Specific court. Left out, Sygna picks a free one
+                attendees:
+                  type: integer
+                  description: People attending, up to the service capacity
+                notes:
+                  type: string
+                  description: Note visible to the club
+                send_notifications:
+                  type: boolean
+                  default: false
+                  description: true to let Sygna send the confirmation email/SMS
+              required:
+              - service_id
+              - start_at
+              - customer_name
+            example:
+              service_id: 1651
+              start_at: '2026-11-18T18:00:00Z'
+              customer_name: Marta Ruiz
+              customer_email: marta@example.com
+              customer_phone: '600112233'
+              contact_id: 4821
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: number
+                  status:
+                    type: string
+                  service_id:
+                    type: number
+                  service:
+                    type: object
+                    properties:
+                      id:
+                        type: number
+                      name:
+                        type: string
+                      type:
+                        type: string
+                      duration_min:
+                        type: number
+                  resource_id:
+                    type: number
+                  resource:
+                    type: object
+                    properties:
+                      id:
+                        type: number
+                      name:
+                        type: string
+                      kind:
+                        type: string
+                  start_at:
+                    type: string
+                    format: date-time
+                  end_at:
+                    type: string
+                    format: date-time
+                  capacity:
+                    type: number
+                  customer:
+                    type: object
+                    properties:
+                      contact_id:
+                        type: number
+                      name:
+                        type: string
+                      email:
+                        type: string
+                      phone:
+                        type: string
+                  notes:
+                    nullable: true
+                  source:
+                    type: string
+                  paid_amount_cents:
+                    type: number
+                  cancelled_at:
+                    nullable: true
+                  cancellation_reason:
+                    nullable: true
+                  parent_appointment_id:
+                    nullable: true
+                  created_at:
+                    type: string
+                    format: date-time
+              example:
+                id: 114462
+                status: confirmed
+                service_id: 1651
+                service: &id001
+                  id: 1651
+                  name: Alquiler de pista 60 min
+                  type: resource_rental
+                  duration_min: 60
+                resource_id: 912
+                resource: &id002
+                  id: 912
+                  name: Pista 1 · Indoor cristal
+                  kind: asset
+                start_at: '2026-11-18T18:00:00+00:00'
+                end_at: '2026-11-18T19:00:00+00:00'
+                capacity: 1
+                customer: &id003
+                  contact_id: 4821
+                  name: Marta Ruiz
+                  email: marta@example.com
+                  phone: '600112233'
+                notes: null
+                source: admin
+                paid_amount_cents: 0
+                cancelled_at: null
+                cancellation_reason: null
+                parent_appointment_id: null
+                created_at: '2026-11-16T14:31:02.000Z'
+        '400':
+          description: phone_required (the club requires a phone) · resource_not_allowed (service not played on that court)
+            · UNSUPPORTED_SERVICE_TYPE (packs, night stays)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: slot_unavailable (re-read availability) · no_capacity (class full) · resource_not_scheduled (court
+            not open at that time)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/reservations/{id}:
+    get:
+      tags:
+      - Clubs · Reservations
+      summary: Get a booking
+      description: One booking. For a group class it also returns everyone enrolled in the session.
+      operationId: getReservation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Booking id
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: number
+                      status:
+                        type: string
+                      service_id:
+                        type: number
+                      service:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          name:
+                            type: string
+                          type:
+                            type: string
+                          duration_min:
+                            type: number
+                      resource_id:
+                        type: number
+                      resource:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          name:
+                            type: string
+                          kind:
+                            type: string
+                      start_at:
+                        type: string
+                        format: date-time
+                      end_at:
+                        type: string
+                        format: date-time
+                      capacity:
+                        type: number
+                      customer:
+                        type: object
+                        properties:
+                          contact_id:
+                            nullable: true
+                          name:
+                            type: string
+                          email:
+                            nullable: true
+                          phone:
+                            nullable: true
+                      notes:
+                        nullable: true
+                      source:
+                        type: string
+                      paid_amount_cents:
+                        type: number
+                      cancelled_at:
+                        nullable: true
+                      cancellation_reason:
+                        nullable: true
+                      parent_appointment_id:
+                        nullable: true
+                      created_at:
+                        type: string
+                        format: date-time
+                      participants:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: number
+                            status:
+                              type: string
+                            contact_id:
+                              type: number
+                            name:
+                              type: string
+                            email:
+                              type: string
+                            phone:
+                              type: string
+                            paid_amount_cents:
+                              type: number
+                            created_at:
+                              type: string
+                              format: date-time
+              example:
+                success: true
+                data:
+                  id: 114301
+                  status: confirmed
+                  service_id: 1654
+                  service:
+                    id: 1654
+                    name: Clase en grupo (4 alumnos)
+                    type: group_class
+                    duration_min: 90
+                  resource_id: 913
+                  resource:
+                    id: 913
+                    name: Pista 2 · Indoor cristal
+                    kind: asset
+                  start_at: '2026-11-19T17:00:00+00:00'
+                  end_at: '2026-11-19T18:30:00+00:00'
+                  capacity: 4
+                  customer:
+                    contact_id: null
+                    name: Clase en grupo (4 alumnos)
+                    email: null
+                    phone: null
+                  notes: null
+                  source: admin
+                  paid_amount_cents: 0
+                  cancelled_at: null
+                  cancellation_reason: null
+                  parent_appointment_id: null
+                  created_at: '2026-11-16T12:02:10.114Z'
+                  participants:
+                  - id: 455
+                    status: confirmed
+                    contact_id: 324028
+                    name: Laura Vázquez
+                    email: laura@example.com
+                    phone: '600112233'
+                    paid_amount_cents: 1800
+                    created_at: '2026-11-16T12:02:10.400Z'
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Booking not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/reservations/{id}/cancel:
+    post:
+      tags:
+      - Clubs · Reservations
+      summary: Cancel a booking
+      description: 'Cancels the booking and everything attached to it: child bookings, class enrolments, and the membership
+        credit that paid for it, which goes back to the player''s current period.'
+      operationId: cancelReservation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Booking id
+        schema:
+          type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  description: Reason, stored with the booking
+            example:
+              reason: Cancelada por el jugador
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: number
+                      status:
+                        type: string
+                      service_id:
+                        type: number
+                      service:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          name:
+                            type: string
+                          type:
+                            type: string
+                          duration_min:
+                            type: number
+                      resource_id:
+                        type: number
+                      resource:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          name:
+                            type: string
+                          kind:
+                            type: string
+                      start_at:
+                        type: string
+                        format: date-time
+                      end_at:
+                        type: string
+                        format: date-time
+                      capacity:
+                        type: number
+                      customer:
+                        type: object
+                        properties:
+                          contact_id:
+                            type: number
+                          name:
+                            type: string
+                          email:
+                            type: string
+                          phone:
+                            type: string
+                      notes:
+                        nullable: true
+                      source:
+                        type: string
+                      paid_amount_cents:
+                        type: number
+                      cancelled_at:
+                        type: string
+                        format: date-time
+                      cancellation_reason:
+                        type: string
+                      parent_appointment_id:
+                        nullable: true
+                      created_at:
+                        type: string
+                        format: date-time
+              example:
+                success: true
+                data:
+                  id: 114462
+                  status: cancelled
+                  service_id: 1651
+                  service: *id001
+                  resource_id: 912
+                  resource: *id002
+                  start_at: '2026-11-18T18:00:00+00:00'
+                  end_at: '2026-11-18T19:00:00+00:00'
+                  capacity: 1
+                  customer: *id003
+                  notes: null
+                  source: admin
+                  paid_amount_cents: 0
+                  cancelled_at: '2026-11-16T14:40:00.000Z'
+                  cancellation_reason: Cancelada por el jugador
+                  parent_appointment_id: null
+                  created_at: '2026-11-16T14:31:02.000Z'
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Booking not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/wallet/{contactId}:
+    get:
+      tags:
+      - Clubs · Wallet
+      summary: Get a player's wallet
+      description: 'Loyalty points, redeemable vouchers and membership credits for one contact, in a single call.
+
+
+        - Each block carries `enabled`: `false` means the club has not contracted that module, not that the player has no
+        balance.
+
+        - `estimated_value_cents` is indicative: what a player can redeem on a sale is capped by `max_redeem_percent` of that
+        sale.
+
+        - Vouchers list only what is redeemable today (active, with balance and not expired).
+
+        - `credits_balance` adds up the current period of the player''s active memberships.'
+      operationId: getWallet
+      parameters:
+      - name: contactId
+        in: path
+        required: true
+        description: Sygna contact id
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      contact:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          nombre:
+                            type: string
+                          nombre_contacto:
+                            type: string
+                          apellidos_contacto:
+                            type: string
+                          email:
+                            type: string
+                          telefono:
+                            type: string
+                      loyalty:
+                        type: object
+                        properties:
+                          enabled:
+                            type: boolean
+                          enrolled:
+                            type: boolean
+                          status:
+                            type: string
+                          balance_points:
+                            type: number
+                          point_value:
+                            type: number
+                          estimated_value_cents:
+                            type: number
+                      vouchers:
+                        type: object
+                        properties:
+                          enabled:
+                            type: boolean
+                          count:
+                            type: number
+                          balance_cents:
+                            type: number
+                          currency:
+                            type: string
+                          items:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: number
+                                code:
+                                  type: string
+                                kind:
+                                  type: string
+                                status:
+                                  type: string
+                                currency:
+                                  type: string
+                                balance_cents:
+                                  type: number
+                                initial_amount_cents:
+                                  type: number
+                                expires_at:
+                                  type: string
+                                  format: date
+                                is_expired:
+                                  type: boolean
+                                is_redeemable:
+                                  type: boolean
+                                beneficiary_name:
+                                  type: string
+                                notes:
+                                  nullable: true
+                                booking_appointment_id:
+                                  nullable: true
+                                issued_ticket_id:
+                                  type: number
+                                contact_id:
+                                  type: number
+                                contact:
+                                  type: object
+                                  properties:
+                                    id:
+                                      type: number
+                                    nombre:
+                                      type: string
+                                    email:
+                                      type: string
+                                    telefono:
+                                      type: string
+                                services:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      id:
+                                        type: number
+                                      name:
+                                        type: string
+                                      price_cents:
+                                        type: number
+                                      currency:
+                                        type: string
+                                created_at:
+                                  type: string
+                                  format: date-time
+                      memberships:
+                        type: object
+                        properties:
+                          enabled:
+                            type: boolean
+                          active_count:
+                            type: number
+                          credits_balance:
+                            type: number
+                          items:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: number
+                                status:
+                                  type: string
+                                contact_id:
+                                  type: number
+                                customer:
+                                  type: object
+                                  properties:
+                                    id:
+                                      type: string
+                                    name:
+                                      type: string
+                                    email:
+                                      type: string
+                                    phone:
+                                      type: string
+                                plan:
+                                  type: object
+                                  properties:
+                                    id:
+                                      type: number
+                                    name:
+                                      type: string
+                                    credits_per_month:
+                                      type: number
+                                    price_cents:
+                                      type: number
+                                    currency:
+                                      type: string
+                                current_period_start:
+                                  type: string
+                                  format: date-time
+                                current_period_end:
+                                  type: string
+                                  format: date-time
+                                cancel_at_period_end:
+                                  type: boolean
+                                ended_at:
+                                  nullable: true
+                                credits:
+                                  type: object
+                                  properties:
+                                    period_start:
+                                      type: string
+                                      format: date
+                                    period_end:
+                                      type: string
+                                      format: date
+                                    granted:
+                                      type: number
+                                    balance:
+                                      type: number
+                                created_at:
+                                  type: string
+                                  format: date-time
+              example:
+                success: true
+                data:
+                  contact: &id004
+                    id: 4821
+                    nombre: Marta Ruiz
+                    nombre_contacto: Marta
+                    apellidos_contacto: Ruiz
+                    email: marta@example.com
+                    telefono: '600112233'
+                  loyalty:
+                    enabled: true
+                    enrolled: true
+                    status: active
+                    balance_points: 1250
+                    point_value: 0.01
+                    estimated_value_cents: 1250
+                  vouchers:
+                    enabled: true
+                    count: 1
+                    balance_cents: 4000
+                    currency: EUR
+                    items:
+                    - &id005
+                      id: 312
+                      code: BON-7KQ4
+                      kind: gift_card
+                      status: active
+                      currency: EUR
+                      balance_cents: 4000
+                      initial_amount_cents: 6000
+                      expires_at: '2027-03-31'
+                      is_expired: false
+                      is_redeemable: true
+                      beneficiary_name: Marta Ruiz
+                      notes: null
+                      booking_appointment_id: null
+                      issued_ticket_id: 76550
+                      contact_id: 4821
+                      contact:
+                        id: 4821
+                        nombre: Marta Ruiz
+                        email: marta@example.com
+                        telefono: '600112233'
+                      services:
+                      - id: 12
+                        name: Pista de pádel 90 min
+                        price_cents: 2000
+                        currency: EUR
+                      created_at: '2026-09-02T10:14:00.000Z'
+                  memberships:
+                    enabled: true
+                    active_count: 1
+                    credits_balance: 6
+                    items:
+                    - &id007
+                      id: 88
+                      status: active
+                      contact_id: 4821
+                      customer:
+                        id: b0f1…
+                        name: Marta Ruiz
+                        email: marta@example.com
+                        phone: '600112233'
+                      plan:
+                        id: 5
+                        name: Abono 8 clases
+                        credits_per_month: 8
+                        price_cents: 6000
+                        currency: EUR
+                      current_period_start: '2026-11-01T00:00:00.000Z'
+                      current_period_end: '2026-12-01T00:00:00.000Z'
+                      cancel_at_period_end: false
+                      ended_at: null
+                      credits:
+                        period_start: '2026-11-01'
+                        period_end: '2026-12-01'
+                        granted: 8
+                        balance: 6
+                      created_at: '2026-06-11T09:00:00.000Z'
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: CONTACT_NOT_FOUND — the contact does not belong to this company
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/loyalty/config:
+    get:
+      tags:
+      - Clubs · Loyalty points
+      summary: Get the programme settings
+      description: 'Earn rate, point value and redemption limits of the club''s points programme. `configured: false` means
+        the club never saved its settings and the programme runs on defaults.'
+      operationId: getLoyaltyConfig
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      active:
+                        type: boolean
+                      earn_rate:
+                        type: number
+                      point_value:
+                        type: number
+                      min_redeem_points:
+                        type: number
+                      max_redeem_percent:
+                        type: number
+                      expiry_months:
+                        type: number
+                      configured:
+                        type: boolean
+              example:
+                success: true
+                data:
+                  active: true
+                  earn_rate: 1
+                  point_value: 0.01
+                  min_redeem_points: 100
+                  max_redeem_percent: 50
+                  expiry_months: 18
+                  configured: true
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/loyalty/members:
+    get:
+      tags:
+      - Clubs · Loyalty points
+      summary: List enrolled members
+      description: Every contact enrolled in the programme, with their current point balance.
+      operationId: listLoyaltyMembers
+      parameters:
+      - name: status
+        in: query
+        required: false
+        description: active | inactive
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+      - name: limit
+        in: query
+        required: false
+        description: Default 100, max 500
+        schema:
+          type: integer
+          default: 100
+          maximum: 500
+      - name: offset
+        in: query
+        required: false
+        description: Default 0
+        schema:
+          type: integer
+          default: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        contact_id:
+                          type: number
+                        status:
+                          type: string
+                        balance_points:
+                          type: number
+                        enrolled_at:
+                          type: string
+                          format: date-time
+                        terms_accepted_at:
+                          type: string
+                          format: date-time
+                        contact:
+                          type: object
+                          properties:
+                            id:
+                              type: number
+                            nombre:
+                              type: string
+                            nombre_contacto:
+                              type: string
+                            apellidos_contacto:
+                              type: string
+                            email:
+                              type: string
+                            telefono:
+                              type: string
+                  pagination:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+              example:
+                success: true
+                data:
+                - contact_id: 4821
+                  status: active
+                  balance_points: 1250
+                  enrolled_at: '2026-05-04T11:20:00.000Z'
+                  terms_accepted_at: '2026-05-04T11:20:00.000Z'
+                  contact: *id004
+                pagination:
+                  total: 213
+                  limit: 100
+                  offset: 0
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - Clubs · Loyalty points
+      summary: Enrol a member
+      description: Enrols an existing contact with `contact_id`, or finds/creates one from `telefono` and `email`. `terms_accepted`
+        is the member's consent and is mandatory. Enrolling twice returns the existing account.
+      operationId: enrolLoyaltyMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contact_id:
+                  type: integer
+                  description: Existing contact to enrol
+                nombre:
+                  type: string
+                  description: Name, when creating on the fly
+                telefono:
+                  type: string
+                  description: Phone, used to match an existing contact
+                email:
+                  type: string
+                  format: email
+                  description: Email, used to match an existing contact
+                terms_accepted:
+                  type: boolean
+                  enum:
+                  - true
+                  description: Must be true
+              required:
+              - terms_accepted
+            example:
+              contact_id: 4821
+              terms_accepted: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      enrolled:
+                        type: boolean
+                      status:
+                        type: string
+                      balance_points:
+                        type: number
+                      enrolled_at:
+                        type: string
+                        format: date-time
+                      contact:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          nombre:
+                            type: string
+                          nombre_contacto:
+                            type: string
+                          apellidos_contacto:
+                            type: string
+                          email:
+                            type: string
+                          telefono:
+                            type: string
+              example:
+                success: true
+                data:
+                  enrolled: true
+                  status: active
+                  balance_points: 0
+                  enrolled_at: '2026-11-16T10:00:00.000Z'
+                  contact: *id004
+        '400':
+          description: TERMS_NOT_ACCEPTED — enrolment without the member's consent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: CONTACT_NOT_FOUND — the contact does not belong to this company
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/loyalty/members/{contactId}:
+    get:
+      tags:
+      - Clubs · Loyalty points
+      summary: Get a member's balance
+      description: 'Returns `enrolled: false` for a contact who is not in the programme — that is a normal state, not an error.'
+      operationId: getLoyaltyMember
+      parameters:
+      - name: contactId
+        in: path
+        required: true
+        description: Sygna contact id
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      enrolled:
+                        type: boolean
+                      status:
+                        type: string
+                      balance_points:
+                        type: number
+                      enrolled_at:
+                        type: string
+                        format: date-time
+                      terms_accepted_at:
+                        type: string
+                        format: date-time
+                      contact:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          nombre:
+                            type: string
+                          nombre_contacto:
+                            type: string
+                          apellidos_contacto:
+                            type: string
+                          email:
+                            type: string
+                          telefono:
+                            type: string
+              example:
+                success: true
+                data:
+                  enrolled: true
+                  status: active
+                  balance_points: 1250
+                  enrolled_at: '2026-05-04T11:20:00.000Z'
+                  terms_accepted_at: '2026-05-04T11:20:00.000Z'
+                  contact: *id004
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: CONTACT_NOT_FOUND — the contact does not belong to this company
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/loyalty/members/{contactId}/movements:
+    get:
+      tags:
+      - Clubs · Loyalty points
+      summary: Get a member's point history
+      description: Append-only ledger, newest first. Positive points are earned or refunded, negative are redeemed or expired.
+      operationId: getLoyaltyMemberMovements
+      parameters:
+      - name: contactId
+        in: path
+        required: true
+        description: Sygna contact id
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        description: Default 50, max 200
+        schema:
+          type: integer
+          default: 50
+          maximum: 200
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: number
+                        type:
+                          type: string
+                        points:
+                          type: number
+                        ticket_id:
+                          type: number
+                        note:
+                          type: string
+                        created_at:
+                          type: string
+                          format: date-time
+              example:
+                success: true
+                data:
+                - id: 9912
+                  type: redeem
+                  points: -500
+                  ticket_id: 77120
+                  note: Canje en ticket
+                  created_at: '2026-11-10T18:02:00.000Z'
+                - id: 9871
+                  type: earn
+                  points: 18
+                  ticket_id: 77004
+                  note: null
+                  created_at: '2026-11-03T19:41:00.000Z'
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: CONTACT_NOT_FOUND — the contact does not belong to this company
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/vouchers:
+    get:
+      tags:
+      - Clubs · Vouchers
+      summary: List vouchers
+      description: All of the club's vouchers, or just one player's with contact_id.
+      operationId: listVouchers
+      parameters:
+      - name: contact_id
+        in: query
+        required: false
+        description: Only this contact's vouchers
+        schema:
+          type: integer
+      - name: status
+        in: query
+        required: false
+        description: active | spent | cancelled | expired
+        schema:
+          type: string
+          enum:
+          - active
+          - spent
+          - cancelled
+          - expired
+      - name: kind
+        in: query
+        required: false
+        description: gift_card | prepayment
+        schema:
+          type: string
+          enum:
+          - gift_card
+          - prepayment
+      - name: service_id
+        in: query
+        required: false
+        description: Vouchers for this bookable service
+        schema:
+          type: integer
+      - name: only_redeemable
+        in: query
+        required: false
+        description: true to return only active vouchers with balance
+        schema:
+          type: boolean
+      - name: search
+        in: query
+        required: false
+        description: Matches code or beneficiary name
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: Default 200, max 500
+        schema:
+          type: integer
+          default: 200
+          maximum: 500
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: number
+                        code:
+                          type: string
+                        kind:
+                          type: string
+                        status:
+                          type: string
+                        currency:
+                          type: string
+                        balance_cents:
+                          type: number
+                        initial_amount_cents:
+                          type: number
+                        expires_at:
+                          type: string
+                          format: date
+                        is_expired:
+                          type: boolean
+                        is_redeemable:
+                          type: boolean
+                        beneficiary_name:
+                          type: string
+                        notes:
+                          nullable: true
+                        booking_appointment_id:
+                          nullable: true
+                        issued_ticket_id:
+                          type: number
+                        contact_id:
+                          type: number
+                        contact:
+                          type: object
+                          properties:
+                            id:
+                              type: number
+                            nombre:
+                              type: string
+                            email:
+                              type: string
+                            telefono:
+                              type: string
+                        services:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: number
+                              name:
+                                type: string
+                              price_cents:
+                                type: number
+                              currency:
+                                type: string
+                        created_at:
+                          type: string
+                          format: date-time
+              example:
+                success: true
+                data:
+                - *id005
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/vouchers/{code}:
+    get:
+      tags:
+      - Clubs · Vouchers
+      summary: Get a voucher
+      description: Accepts the printed code or the internal id.
+      operationId: getVoucher
+      parameters:
+      - &id006
+        name: code
+        in: path
+        required: true
+        description: Voucher code (e.g. BON-7KQ4) or its numeric id. Code matching ignores case, spaces and stray dashes.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: number
+                      code:
+                        type: string
+                      kind:
+                        type: string
+                      status:
+                        type: string
+                      currency:
+                        type: string
+                      balance_cents:
+                        type: number
+                      initial_amount_cents:
+                        type: number
+                      expires_at:
+                        type: string
+                        format: date
+                      is_expired:
+                        type: boolean
+                      is_redeemable:
+                        type: boolean
+                      beneficiary_name:
+                        type: string
+                      notes:
+                        nullable: true
+                      booking_appointment_id:
+                        nullable: true
+                      issued_ticket_id:
+                        type: number
+                      contact_id:
+                        type: number
+                      contact:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          nombre:
+                            type: string
+                          email:
+                            type: string
+                          telefono:
+                            type: string
+                      services:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: number
+                            name:
+                              type: string
+                            price_cents:
+                              type: number
+                            currency:
+                              type: string
+                      created_at:
+                        type: string
+                        format: date-time
+              example:
+                success: true
+                data: *id005
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: VOUCHER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/vouchers/{code}/movements:
+    get:
+      tags:
+      - Clubs · Vouchers
+      summary: Get a voucher's movements
+      description: Every issue, redemption and refund against the voucher, newest first.
+      operationId: getVoucherMovements
+      parameters:
+      - *id006
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: number
+                        type:
+                          type: string
+                        delta_cents:
+                          type: number
+                        balance_after_cents:
+                          type: number
+                        booking_appointment_id:
+                          type: number
+                        ticket_id:
+                          type: number
+                        created_at:
+                          type: string
+                          format: date-time
+              example:
+                success: true
+                data:
+                - id: 5521
+                  type: redeem
+                  delta_cents: -2000
+                  balance_after_cents: 4000
+                  booking_appointment_id: 9033
+                  ticket_id: 77120
+                  created_at: '2026-11-10T18:02:00.000Z'
+                - id: 5120
+                  type: issue
+                  delta_cents: 6000
+                  balance_after_cents: 6000
+                  booking_appointment_id: null
+                  ticket_id: 76550
+                  created_at: '2026-09-02T10:14:00.000Z'
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: VOUCHER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/memberships/plans:
+    get:
+      tags:
+      - Clubs · Memberships
+      summary: List membership plans
+      description: The club's catalogue of plans, with the bookable services each one covers.
+      operationId: listMembershipPlans
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: number
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        credits_per_month:
+                          type: number
+                        price_cents:
+                          type: number
+                        currency:
+                          type: string
+                        is_public:
+                          type: boolean
+                        active:
+                          type: boolean
+                        services:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: number
+                              name:
+                                type: string
+              example:
+                success: true
+                data:
+                - id: 5
+                  name: Abono 8 clases
+                  description: Ocho clases al mes
+                  credits_per_month: 8
+                  price_cents: 6000
+                  currency: EUR
+                  is_public: true
+                  active: true
+                  services:
+                  - id: 12
+                    name: Clase de pádel
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/memberships/members:
+    get:
+      tags:
+      - Clubs · Memberships
+      summary: List members
+      description: Members with their plan and the credit balance of the current period.
+      operationId: listMemberships
+      parameters:
+      - name: status
+        in: query
+        required: false
+        description: active | past_due | canceled | incomplete
+        schema:
+          type: string
+          enum:
+          - active
+          - past_due
+          - canceled
+          - incomplete
+      - name: search
+        in: query
+        required: false
+        description: Name or email
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: Default 50, max 100
+        schema:
+          type: integer
+          default: 50
+          maximum: 100
+      - name: offset
+        in: query
+        required: false
+        description: Default 0
+        schema:
+          type: integer
+          default: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: number
+                        status:
+                          type: string
+                        contact_id:
+                          type: number
+                        customer:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            email:
+                              type: string
+                            phone:
+                              type: string
+                        plan:
+                          type: object
+                          properties:
+                            id:
+                              type: number
+                            name:
+                              type: string
+                            credits_per_month:
+                              type: number
+                            price_cents:
+                              type: number
+                            currency:
+                              type: string
+                        current_period_start:
+                          type: string
+                          format: date-time
+                        current_period_end:
+                          type: string
+                          format: date-time
+                        cancel_at_period_end:
+                          type: boolean
+                        ended_at:
+                          nullable: true
+                        credits:
+                          type: object
+                          properties:
+                            period_start:
+                              type: string
+                              format: date
+                            period_end:
+                              type: string
+                              format: date
+                            granted:
+                              type: number
+                            balance:
+                              type: number
+                        created_at:
+                          type: string
+                          format: date-time
+                  pagination:
+                    type: object
+                    properties:
+                      total:
+                        type: number
+                      limit:
+                        type: number
+                      offset:
+                        type: number
+              example:
+                success: true
+                data:
+                - *id007
+                pagination:
+                  total: 64
+                  limit: 50
+                  offset: 0
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/public/memberships/members/{membershipId}:
+    get:
+      tags:
+      - Clubs · Memberships
+      summary: Get a membership
+      description: One membership with its plan and the credits left in the current period. To find a player's memberships
+        use `GET /api/public/wallet/{contactId}` (a membership only sometimes carries contact_id).
+      operationId: getMembership
+      parameters:
+      - name: membershipId
+        in: path
+        required: true
+        description: Membership id
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: number
+                      status:
+                        type: string
+                      contact_id:
+                        type: number
+                      customer:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                          name:
+                            type: string
+                          email:
+                            type: string
+                          phone:
+                            type: string
+                      plan:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          name:
+                            type: string
+                          credits_per_month:
+                            type: number
+                          price_cents:
+                            type: number
+                          currency:
+                            type: string
+                      current_period_start:
+                        type: string
+                        format: date-time
+                      current_period_end:
+                        type: string
+                        format: date-time
+                      cancel_at_period_end:
+                        type: boolean
+                      ended_at:
+                        nullable: true
+                      credits:
+                        type: object
+                        properties:
+                          period_start:
+                            type: string
+                            format: date
+                          period_end:
+                            type: string
+                            format: date
+                          granted:
+                            type: number
+                          balance:
+                            type: number
+                      created_at:
+                        type: string
+                        format: date-time
+              example:
+                success: true
+                data: *id007
+        '401':
+          description: Missing, invalid or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: MODULE_NOT_ENABLED — the club has not contracted this module (not the same as an empty list)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: MEMBERSHIP_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -14841,3 +17492,10 @@ x-tagGroups:
   - Auctions · Invoicing
   - Auctions · Seller documents
   - Auctions · Accounting settings
+- name: Club API
+  tags:
+  - Clubs · Reservations
+  - Clubs · Wallet
+  - Clubs · Loyalty points
+  - Clubs · Vouchers
+  - Clubs · Memberships
