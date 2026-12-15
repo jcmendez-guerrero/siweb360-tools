@@ -4,7 +4,9 @@
 > The API description in `openapi/siweb360.yaml` was derived from Siweb360's public developer docs: <https://app.siweb360.com/developers>.
 > **Response schemas were inferred from published examples and may not match the live API.**
 
-A Claude Code plugin that exposes the Siweb360 / Sygna Public API (v1.4.0) through MCP, plus a short skill with workflow notes (`skills/siweb360`).
+A Claude Code plugin that exposes the Siweb360 / Sygna Public API (v1.4.0) through MCP, plus skills with workflow notes: `siweb360` for the shared rules, and one skill per API domain (`siweb360-contactos`, `-presupuestos`, `-albaranes`, `-empleados`, `-facturas`, `-compras`, `-inventario`, `-contabilidad`, `-informes`, `-tickets`, `-control-horario`, `-auctions`). Each domain skill lists its tools, which entry serves them, and the business rules stated in the spec.
+
+The Siweb docs also describe a **Club API** (reservations, wallet, loyalty, vouchers, memberships). It is not in `openapi/siweb360.yaml`, so this plugin has no tools or skill for it yet.
 
 | MCP entry | Default | Tools | What |
 |---|---|---|---|
@@ -41,7 +43,7 @@ In a Claude Code session:
 
 Or in two steps: `/plugin marketplace add jcmendez-guerrero/siweb360-tools`, then `/plugin install siweb360-tools@siweb360-tools`.
 From the shell: `claude plugin install siweb360-tools --marketplace jcmendez-guerrero/siweb360-tools`.
-The plugin installs the two read-only entries and the skill.
+The plugin installs the two read-only entries and the skills.
 
 ### Manually with `claude mcp add` (user scope)
 Clone the repo, then print the commands (they point at the spec inside your clone):
@@ -54,7 +56,7 @@ git clone https://github.com/jcmendez-guerrero/siweb360-tools.git && cd siweb360
 node scripts/mcp.mjs user-scope
 ```
 
-That prints one `claude mcp add-json --scope user <name> '<json>'` line per read-only entry. Run them. The JSON holds `${SIWEB360_API_TOKEN}` as a reference, never the value. The skill is not installed this way; use the plugin for that.
+That prints one `claude mcp add-json --scope user <name> '<json>'` line per read-only entry. Run them. The JSON holds `${SIWEB360_API_TOKEN}` as a reference, never the value. The skills are not installed this way; use the plugin for that.
 
 ## Read-only by default, and how to enable writes
 The default entries only list GET operations. Writes are separate, opt-in entries, so you can approve them separately (for example, allow `siweb-erp` tools and keep `siweb-erp-write` on "ask"). To add them at user scope:
@@ -99,7 +101,8 @@ The version is pinned in `config/entries.json`. `npx` still resolves the package
 .mcp.json                       default read-only entries (generated, do not edit)
 config/entries.json             source of truth: entries, filters, auth header templates
 openapi/siweb360.yaml           the spec (OpenAPI 3.0.3, v1.4.0)
-skills/siweb360/                SKILL.md + references/{erp,auctions}.md
+skills/siweb360/                shared rules + routing to the domain skills
+skills/siweb360-<domain>/       one skill per API domain (tool table + rules from the spec)
 scripts/mcp.mjs                 gen | verify | user-scope
 scripts/secret-scan.sh          blocks token-like strings; run by .githooks/pre-commit
 ```
@@ -117,7 +120,7 @@ node scripts/mcp.mjs gen && node scripts/mcp.mjs verify
 claude plugin validate .
 ```
 
-`verify` starts each entry through `npx` with a dummy token and asks only for `tools/list`. It makes no Siweb360 API calls; `npx` does download packages from npm. It asserts each entry's tool count against the spec (ERP 41 and Auctions 14 GET operations), checks that the default entries are GET-only and exclude quick-ticket, checks that every operation is in exactly one entry, and checks that `.mcp.json` matches the config.
+`verify` starts each entry through `npx` with a dummy token and asks only for `tools/list`. It makes no Siweb360 API calls; `npx` does download packages from npm. It asserts each entry's tool count against the spec (ERP 41 and Auctions 14 GET operations), checks that the default entries are GET-only and exclude quick-ticket, checks that every operation is in exactly one entry, checks that every tool appears exactly once in the domain skill tables with its real name, and checks that `.mcp.json` matches the config.
 
 ## License
 Code: [MIT](LICENSE). The API and the Siweb360/Sygna names belong to their owners.

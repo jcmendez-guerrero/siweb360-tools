@@ -4,7 +4,7 @@
 //   node scripts/mcp.mjs user-scope [name..] print `claude mcp add-json --scope user` commands
 //   node scripts/mcp.mjs verify              list each entry's tools offline and assert them against the spec
 // No Siweb360 API call is made: the servers are only asked for tools/list, with a dummy token.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,11 +71,13 @@ async function verify() {
   console.log(`spec: ${ops.length} operations; GET-only per domain: ERP ${gets.erp}, Auctions ${gets.auctions}`);
 
   const seen = new Map();
+  const listed = [];
   for (const e of cfg.entries) {
     const want = expected(e);
     want.forEach((op) => seen.set(op.operationId, (seen.get(op.operationId) || 0) + 1));
     const tools = await listTools(server(e, `${ROOT}/${SPEC}`, 'Authorization:Bearer verify-dummy'));
     const names = tools.map((t) => t.name);
+    listed.push(...names);
     const desc = tools.map((t) => (t.description || '').length).sort((a, b) => a - b);
     console.log(`${e.name.padEnd(21)} ${e.default ? 'default' : 'opt-in '} tools=${tools.length} expected=${want.length} desc median/max=${desc[desc.length >> 1] ?? 0}/${desc.at(-1) ?? 0} chars`);
     check(tools.length === want.length, `${e.name}: ${tools.length} tools, expected ${want.length}`);
@@ -88,6 +90,12 @@ async function verify() {
   }
   // Every operation is exposed by exactly one entry.
   check(ops.every((op) => seen.get(op.operationId) === 1), `operations not covered exactly once: ${ops.filter((op) => seen.get(op.operationId) !== 1).map((op) => op.operationId)}`);
+
+  // Every listed tool is in exactly one domain skill's table, and every table row names a real tool.
+  const rows = readdirSync(`${ROOT}/skills`).flatMap((d) =>
+    [...readFileSync(`${ROOT}/skills/${d}/SKILL.md`, 'utf8').matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]));
+  check(listed.every((n) => rows.filter((r) => r === n).length === 1), `tools missing from or repeated in skills: ${listed.filter((n) => rows.filter((r) => r === n).length !== 1)}`);
+  check(rows.every((r) => listed.includes(r)), `skill tables name unknown tools: ${rows.filter((r) => !listed.includes(r))}`);
 
   if (fails.length) { console.error('FAIL\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('OK');
