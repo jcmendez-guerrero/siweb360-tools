@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/jcmendez-guerrero/siweb360-tools/compare/v0.3.0...v0.3.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* stop Claude Code dropping the payment, ticket and quick-ticket tools ([eed4451](https://github.com/jcmendez-guerrero/siweb360-tools/commit/eed44511b52bef54451afd06b4bcadf1b07c7aac480e9c42782343ebeba94503))
+
 ## [0.3.0](https://github.com/jcmendez-guerrero/siweb360-tools/compare/v0.2.0...v0.3.0) (2026-12-16)
 
 
