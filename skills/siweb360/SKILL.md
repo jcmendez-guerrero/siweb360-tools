@@ -1,12 +1,13 @@
 ---
 name: siweb360
-description: General rules for the Siweb360 / Sygna API through the siweb-erp, siweb-auctions and siweb-club MCP servers (token, rate limit, read-only default, write safety), and which domain skill to use. Use for any Siweb360 or Sygna request, or when the user asks which data the API exposes.
+description: General rules for the Siweb360 / Sygna API through the siweb-erp, siweb-auctions and siweb-club MCP servers and their -write twins (token, rate limit, read and write servers, write safety), and which domain skill to use. Use for any Siweb360 or Sygna request, or when the user asks which data the API exposes.
 ---
 
 # Siweb360 / Sygna API (unofficial)
 
-Read-only by default. `siweb-erp`, `siweb-auctions` and `siweb-club` expose only GET operations.
-Write tools exist only if the user added the opt-in entries `siweb-erp-write`, `siweb-auctions-write`, `siweb-club-write` or `siweb-verifactu`.
+`siweb-erp`, `siweb-auctions` and `siweb-club` only read. Their twins `siweb-erp-write`, `siweb-auctions-write` and `siweb-club-write` only write.
+VeriFactu quick-ticket lives in `siweb-verifactu`, which exists only if the user added it.
+Use a read tool when one answers the question; reach for a write tool only when the user asks for a change.
 
 ## Rules for every domain
 

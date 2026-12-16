@@ -5,7 +5,7 @@ description: Siweb360 / Sygna sales invoices through the siweb-erp MCP server. U
 
 # Facturas (Siweb360 / Sygna)
 
-General rules (token, 1,000 requests/hour, `{ success, data }` envelope, inferred schemas, confirm every write): see the `siweb360` skill. Write tools exist only if the user added the opt-in entry shown in the table.
+General rules (token, 1,000 requests/hour, `{ success, data }` envelope, inferred schemas, confirm every write): see the `siweb360` skill. The Entry column says which server has each tool; `siweb-verifactu` exists only if the user added it.
 
 ## Tools
 

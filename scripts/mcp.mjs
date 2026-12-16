@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds and checks the MCP entries defined in config/entries.json.
-//   node scripts/mcp.mjs gen                 write .mcp.json (default, read-only entries)
+//   node scripts/mcp.mjs gen                 write .mcp.json (the entries the plugin installs)
 //   node scripts/mcp.mjs user-scope [name..] print `claude mcp add-json --scope user` commands
 //   node scripts/mcp.mjs verify              list each entry's tools offline and assert them against the spec
 // No Siweb360 API call is made: the servers are only asked for tools/list, with a dummy token.
@@ -84,10 +84,12 @@ async function verify() {
     console.log(`${e.name.padEnd(21)} ${e.default ? 'default' : 'opt-in '} tools=${tools.length} expected=${want.length} desc median/max=${desc[desc.length >> 1] ?? 0}/${desc.at(-1) ?? 0} chars`);
     check(tools.length === want.length, `${e.name}: ${tools.length} tools, expected ${want.length}`);
     check(new Set(names).size === names.length, `${e.name}: duplicate tool names`);
-    if (e.default) {
-      check(want.every((op) => op.method === 'get'), `${e.name}: a default entry must be GET-only`);
-      check(e.domain && tools.length === gets[e.domain], `${e.name}: expected all ${gets[e.domain]} ${e.domain} GET operations`);
-    }
+    // An entry is all-read or all-write, so allowing a whole server never lets writes through.
+    const reads = want.filter((op) => op.method === 'get').length;
+    check(reads === 0 || reads === want.length, `${e.name}: mixes GET and write operations`);
+    if (reads) check(e.domain && tools.length === gets[e.domain], `${e.name}: expected all ${gets[e.domain]} ${e.domain} GET operations`);
+    // The plugin installs only Bearer entries, which keeps VeriFactu quick-ticket opt-in.
+    if (e.default) check(e.auth === 'bearer', `${e.name}: only Bearer entries may be installed by the plugin`);
   }
   // Every operation is exposed by exactly one entry.
   check(ops.every((op) => seen.get(op.operationId) === 1), `operations not covered exactly once: ${ops.filter((op) => seen.get(op.operationId) !== 1).map((op) => op.operationId)}`);

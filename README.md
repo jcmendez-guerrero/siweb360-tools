@@ -7,15 +7,15 @@
 A Claude Code plugin that exposes the Siweb360 / Sygna Public API (v1.5.0) through MCP, plus skills with workflow notes.
 The `siweb360` skill holds the shared rules, and there is one skill per API domain (`siweb360-contactos`, `-presupuestos`, `-albaranes`, `-empleados`, `-facturas`, `-compras`, `-inventario`, `-contabilidad`, `-informes`, `-tickets`, `-control-horario`, `-auctions`, `-club`). Each domain skill lists its tools, which entry serves them, and the business rules stated in the spec.
 
-| MCP entry              | Default | Tools | What                                                                                                               |
-| ---------------------- | ------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
-| `siweb-erp`            | yes     | 41    | ERP GET operations (facturas, presupuestos, albaranes, compras, contactos, inventario, control horario, informes…) |
-| `siweb-auctions`       | yes     | 14    | Auctions GET operations                                                                                            |
-| `siweb-erp-write`      | opt-in  | 35    | ERP POST/PUT/DELETE, **without** VeriFactu quick-ticket                                                            |
-| `siweb-club`           | yes     | 17    | Club GET operations (reservas, monedero, puntos, bonos, membresías)                                                |
-| `siweb-auctions-write` | opt-in  | 22    | Auctions POST/PUT                                                                                                  |
-| `siweb-club-write`     | opt-in  | 3     | Club: create and cancel bookings, enrol in loyalty                                                                 |
-| `siweb-verifactu`      | opt-in  | 1     | `POST /api/verifactu-external/quick-ticket` (creates VeriFactu tax records)                                        |
+| MCP entry              | Installed by the plugin | Tools | What                                                                                                               |
+| ---------------------- | ----------------------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
+| `siweb-erp`            | yes                     | 41    | ERP GET operations (facturas, presupuestos, albaranes, compras, contactos, inventario, control horario, informes…) |
+| `siweb-auctions`       | yes                     | 14    | Auctions GET operations                                                                                            |
+| `siweb-club`           | yes                     | 17    | Club GET operations (reservas, monedero, puntos, bonos, membresías)                                                |
+| `siweb-erp-write`      | yes                     | 35    | ERP POST/PUT/DELETE, **without** VeriFactu quick-ticket                                                            |
+| `siweb-auctions-write` | yes                     | 22    | Auctions POST/PUT                                                                                                  |
+| `siweb-club-write`     | yes                     | 3     | Club: create and cancel bookings, enrol in loyalty                                                                 |
+| `siweb-verifactu`      | no (opt-in)             | 1     | `POST /api/verifactu-external/quick-ticket` (creates VeriFactu tax records)                                        |
 
 Every one of the spec's 133 operations is in exactly one entry. `node scripts/mcp.mjs verify` checks this.
 
@@ -48,7 +48,7 @@ In a Claude Code session:
 
 Or in two steps: `/plugin marketplace add jcmendez-guerrero/siweb360-tools`, then `/plugin install siweb360-tools@siweb360-tools`.
 From the shell: `claude plugin install siweb360-tools --marketplace jcmendez-guerrero/siweb360-tools`.
-The plugin installs the two read-only entries and the skills.
+The plugin installs every entry except `siweb-verifactu`, plus the skills.
 
 ### Manually with `claude mcp add` (user scope)
 
@@ -62,22 +62,43 @@ git clone https://github.com/jcmendez-guerrero/siweb360-tools.git && cd siweb360
 node scripts/mcp.mjs user-scope
 ```
 
-That prints one `claude mcp add-json --scope user <name> '<json>'` line per read-only entry. Run them. The JSON holds `${SIWEB360_API_TOKEN}` as a reference, never the value. The skills are not installed this way; use the plugin for that.
+That prints one `claude mcp add-json --scope user <name> '<json>'` line per entry the plugin would install. Pass entry names to pick, for example `node scripts/mcp.mjs user-scope siweb-erp siweb-club` for read-only access. Run them. The JSON holds `${SIWEB360_API_TOKEN}` as a reference, never the value. The skills are not installed this way; use the plugin for that.
 
-## Read-only by default, and how to enable writes
+## Writes and approvals
 
-The default entries only list GET operations. Writes are separate, opt-in entries, so you can approve them separately (for example, allow `siweb-erp` tools and keep `siweb-erp-write` on "ask"). To add them at user scope:
+Reads and writes are separate MCP servers: `siweb-erp`, `siweb-auctions` and `siweb-club` only read, and their `-write` twins only write.
+`verify` checks that no server mixes the two.
+Claude Code asks before every MCP tool call unless you allow it, so writes stay behind an approval until you decide otherwise.
 
-```bash
-node scripts/mcp.mjs user-scope siweb-erp-write siweb-auctions-write
+Write operations issue invoices, register payments, send emails, book courts and settle auctions.
+Many of these have fiscal or external effects and are hard to undo.
+
+To stop being asked for reads only, allow the three read servers in your Claude Code settings (for example `~/.claude/settings.json`):
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "mcp__plugin_siweb360-tools_siweb-erp",
+      "mcp__plugin_siweb360-tools_siweb-auctions",
+      "mcp__plugin_siweb360-tools_siweb-club"
+    ]
+  }
+}
 ```
+
+To turn writes off completely, put the write servers in `deny` instead:
+`mcp__plugin_siweb360-tools_siweb-erp-write`, `mcp__plugin_siweb360-tools_siweb-auctions-write` and `mcp__plugin_siweb360-tools_siweb-club-write`.
+With the manual `claude mcp add` setup the prefix is `mcp__<entry>` instead (for example `mcp__siweb-erp`).
+
+**VeriFactu quick-ticket stays opt-in.** It creates a VeriFactu tax record and uses its own key (`SIWEB360_VERIFACTU_KEY`), so the plugin never installs it.
+To add it at user scope, run the command this prints:
 
 ```bash
 node scripts/mcp.mjs user-scope siweb-verifactu
 ```
 
-Run the printed commands. To remove an entry: `claude mcp remove --scope user siweb-erp-write`.
-Write operations issue invoices, register payments, send emails, create VeriFactu records and settle auctions. Many of these have fiscal effects and are hard to undo.
+To remove it: `claude mcp remove --scope user siweb-verifactu`.
 
 ## Limits and caveats
 
@@ -108,7 +129,7 @@ The version is pinned in `config/entries.json`. `npx` still resolves the package
 ```text
 .claude-plugin/plugin.json      plugin manifest
 .claude-plugin/marketplace.json single-plugin marketplace for /plugin install
-.mcp.json                       default read-only entries (generated, do not edit)
+.mcp.json                       entries the plugin installs (generated, do not edit)
 config/entries.json             source of truth: entries, filters, auth header templates
 openapi/siweb360.yaml           the spec (OpenAPI 3.0.3, v1.5.0)
 skills/siweb360/                shared rules + routing to the domain skills
@@ -136,7 +157,8 @@ claude plugin validate .
 
 `verify` starts each entry through `npx` with a dummy token and asks only for `tools/list`.
 It makes no Siweb360 API calls; `npx` does download packages from npm.
-It asserts each entry's tool count against the spec (41 ERP, 14 Auctions and 17 Club GET operations), checks that the default entries are GET-only and exclude quick-ticket, checks that every operation is in exactly one entry, checks that every tool appears exactly once in the domain skill tables with its real name, and checks that `.mcp.json` matches the config.
+It asserts each entry's tool count against the spec (41 ERP, 14 Auctions and 17 Club GET operations).
+It also checks that no entry mixes reads and writes and that the plugin installs only Bearer entries (so never quick-ticket), checks that every operation is in exactly one entry, checks that every tool appears exactly once in the domain skill tables with its real name, and checks that `.mcp.json` matches the config.
 
 ## CI and releases
 

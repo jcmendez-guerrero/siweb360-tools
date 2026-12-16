@@ -5,7 +5,7 @@ description: Siweb360 / Sygna Auctions API through the siweb-auctions MCP server
 
 # Auctions (Siweb360 / Sygna)
 
-General rules (token, 1,000 requests/hour, `{ success, data }` envelope, inferred schemas, confirm every write): see the `siweb360` skill. Write tools exist only if the user added the opt-in entry shown in the table.
+General rules (token, 1,000 requests/hour, `{ success, data }` envelope, inferred schemas, confirm every write): see the `siweb360` skill. The Entry column says which server has each tool; `siweb-verifactu` exists only if the user added it.
 
 Base path `/api/public/auctions`. Documented status codes: 400 invalid input, 401 token, 403 plan document limit, 404, and 409 conflict (already invoiced, or `external_invoice_id` reused).
 

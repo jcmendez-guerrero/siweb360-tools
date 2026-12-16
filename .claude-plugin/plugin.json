@@ -1,7 +1,7 @@
 {
   "name": "siweb360-tools",
   "version": "0.2.0",
-  "description": "Unofficial, read-only MCP access to the Siweb360 / Sygna Public API (ERP, Auctions and Club), plus workflow skills. Not affiliated with Siweb or Sygna.",
+  "description": "Unofficial MCP access (separate read and write servers) to the Siweb360 / Sygna Public API (ERP, Auctions and Club), plus workflow skills. Not affiliated with Siweb or Sygna.",
   "author": { "name": "Juan Camilo Mendez Guerrero" },
   "homepage": "https://github.com/jcmendez-guerrero/siweb360-tools",
   "repository": "https://github.com/jcmendez-guerrero/siweb360-tools",

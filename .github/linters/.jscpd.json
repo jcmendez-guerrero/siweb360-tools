@@ -5,7 +5,8 @@
     "**/__snapshots__/**",
     "**/node_modules/**",
     "**/openapi/**",
-    "**/*.md"
+    "**/*.md",
+    "**/.mcp.json"
   ],
   "absolute": true
 }
