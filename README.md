@@ -106,6 +106,23 @@ To remove it: `claude mcp remove --scope user siweb-verifactu`.
 - Base URL: `https://app.siweb360.com`. The spec also lists `https://sygna.es` for the same API. To use it, change `baseUrl` in `config/entries.json` and run `node scripts/mcp.mjs gen`.
 - Standard response: `{ "success": true, "data": ... }`. Schemas are inferred, as noted above.
 - Tool names come from the generator (for example `get-invoices-by-id`). Long ones are abbreviated (`get-actns-by-actn-id-prtcpnts-by-prtcpnt-id-invc`) to stay under the 64-character limit.
+- **Local spec patch:** OpenAPI 3.0 writes "greater than 0" as `minimum: 0` plus `exclusiveMinimum: true`. Claude's API rejects that form, and Claude Code then drops the whole tool.
+  The vendored spec therefore keeps only `minimum: 0` for the payment `amount` and the ticket line `cantidad`; the API itself still rejects 0.
+  `verify` fails if a tool schema contains the boolean form again, for example after copying in a new spec.
+
+## Troubleshooting
+
+**Every call returns 401, but cURL with the same token works.**
+The MCP servers did not get the token. Claude Code leaves `${SIWEB360_API_TOKEN}` as literal text when the variable is not set in its own environment.
+This is common with the Claude desktop app on macOS: opened from the Dock or Finder, it does not read `~/.zshrc` or `~/.bash_profile`.
+Make the variable visible to the app, then quit it completely and reopen it:
+
+- Until the next reboot, run `launchctl setenv SIWEB360_API_TOKEN "$SIWEB360_API_TOKEN"` in a terminal where the variable is set.
+- Permanently, put it in the `env` block of `~/.claude/settings.json`. That file then holds the token in plain text.
+
+The CLI (`claude` started from a terminal) inherits the shell's environment and does not need this.
+
+**A tool is missing, and Claude Code reports a schema error for it.** See the local spec patch above, and run `node scripts/mcp.mjs verify`.
 
 ## Why `@ivotoby/openapi-mcp-server` (pinned to 1.18.0)
 

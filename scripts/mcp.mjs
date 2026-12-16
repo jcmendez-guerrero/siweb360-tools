@@ -80,6 +80,9 @@ async function verify() {
     const tools = await listTools(server(e, `${ROOT}/${SPEC}`, 'Authorization:Bearer verify-dummy'));
     const names = tools.map((t) => t.name);
     listed.push(...names);
+    // Claude's API rejects OpenAPI 3.0's boolean exclusiveMinimum/Maximum and Claude Code then drops the tool.
+    const boolExclusive = tools.filter((t) => /"exclusive(Minimum|Maximum)":(true|false)/.test(JSON.stringify(t.inputSchema)));
+    check(!boolExclusive.length, `${e.name}: boolean exclusiveMinimum/Maximum in ${boolExclusive.map((t) => t.name)} (Claude drops these tools)`);
     const desc = tools.map((t) => (t.description || '').length).sort((a, b) => a - b);
     console.log(`${e.name.padEnd(21)} ${e.default ? 'default' : 'opt-in '} tools=${tools.length} expected=${want.length} desc median/max=${desc[desc.length >> 1] ?? 0}/${desc.at(-1) ?? 0} chars`);
     check(tools.length === want.length, `${e.name}: ${tools.length} tools, expected ${want.length}`);
