@@ -7,7 +7,7 @@ info:
 
 
     Documento OpenAPI generado a partir de la documentación pública en https://app.siweb360.com/developers y https://app.siweb360.com/developers/auctions
-    y https://sygna.es/developers/clubs (revisado el 15 de diciembre de 2026). Los esquemas de respuesta se infieren de los
+    y https://sygna.es/developers/clubs (revisado el 30 de diciembre de 2026). Los esquemas de respuesta se infieren de los
     ejemplos publicados.
 
 
@@ -5350,7 +5350,9 @@ paths:
                   description: Nota libre que se guarda en el movimiento
                 batch_number:
                   type: string
-                  description: Número de lote (se crea si no existe)
+                  description: 'Código de lote. El stock queda asociado a ese lote: se reutiliza el que ya exista con
+                    ese código en la variante (sin distinguir mayúsculas) y, si no hay ninguno, se crea. La respuesta
+                    devuelve inventory_lot_id y lot_code'
                 expiry_date:
                   type: string
                   format: date
@@ -5382,6 +5384,10 @@ paths:
                         nullable: true
                       on_hand:
                         type: number
+                      inventory_lot_id:
+                        type: number
+                      lot_code:
+                        type: string
                       movement:
                         type: object
                         properties:
@@ -5405,6 +5411,8 @@ paths:
                   warehouse_id: 14
                   location_id: null
                   on_hand: 50
+                  inventory_lot_id: 375
+                  lot_code: L-2026-09
                   movement:
                     id: 77120
                     variant_id: 8812
@@ -5465,7 +5473,8 @@ paths:
                   description: Ubicación de destino
                 batch_number:
                   type: string
-                  description: Lote a transferir
+                  description: 'Código de lote a transferir. Se mueve el lote (no un texto suelto): el stock sigue
+                    colgando de él en el almacén de destino'
                 notes:
                   type: string
                   description: Nota libre
@@ -11518,13 +11527,15 @@ paths:
                   description: Invoice lines. At least one.
                 descuento_general:
                   type: number
-                  description: Invoice-wide discount, in euros. Applies before VAT and is shared out over the house's own
-                    lines only (consignor lots are never discounted). Capped at the discountable base.
+                  description: 'Invoice-wide discount, in euros. Applies before VAT and is shared out over the house''s
+                    own lines only: a consignor lot travels as a disbursement (exact reimbursement of third-party money)
+                    and is never discounted. Capped at the discountable base.'
                 descuento_general_porcentaje:
                   type: number
                   minimum: 0
                   maximum: 100
-                  description: Same discount expressed as a percentage (0-100). Takes precedence over descuento_general.
+                  description: 'Same discount expressed as a percentage (0-100). Send this one when the user typed a
+                    percentage: it yields an exact factor. Takes precedence over descuento_general.'
                 nombre:
                   type: string
                   description: Invoice name. Defaults to «Factura subasta — {buyer}».
@@ -12322,7 +12333,8 @@ paths:
                 allow_multiple:
                   type: boolean
                   description: Allows a second (third, ...) settlement for a seller who already has one in this auction, instead
-                    of failing with 409 ALREADY_SETTLED. Use it with lot_ids.
+                    of failing with 409 ALREADY_SETTLED. Use it with lot_ids
+                    so the new document only takes the lots it should.
               required:
               - fecha
               - compra
@@ -14938,97 +14950,104 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: number
-                  status:
-                    type: string
-                  service_id:
-                    type: number
-                  service:
+                  success:
+                    type: boolean
+                  data:
                     type: object
                     properties:
                       id:
                         type: number
-                      name:
+                      status:
                         type: string
-                      type:
-                        type: string
-                      duration_min:
+                      service_id:
                         type: number
-                  resource_id:
-                    type: number
-                  resource:
-                    type: object
-                    properties:
-                      id:
+                      service:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          name:
+                            type: string
+                          type:
+                            type: string
+                          duration_min:
+                            type: number
+                      resource_id:
                         type: number
-                      name:
+                      resource:
+                        type: object
+                        properties:
+                          id:
+                            type: number
+                          name:
+                            type: string
+                          kind:
+                            type: string
+                      start_at:
                         type: string
-                      kind:
+                        format: date-time
+                      end_at:
                         type: string
-                  start_at:
-                    type: string
-                    format: date-time
-                  end_at:
-                    type: string
-                    format: date-time
-                  capacity:
-                    type: number
-                  customer:
-                    type: object
-                    properties:
-                      contact_id:
+                        format: date-time
+                      capacity:
                         type: number
-                      name:
+                      customer:
+                        type: object
+                        properties:
+                          contact_id:
+                            type: number
+                          name:
+                            type: string
+                          email:
+                            type: string
+                          phone:
+                            type: string
+                      notes:
+                        nullable: true
+                      source:
                         type: string
-                      email:
+                      paid_amount_cents:
+                        type: number
+                      cancelled_at:
+                        nullable: true
+                      cancellation_reason:
+                        nullable: true
+                      parent_appointment_id:
+                        nullable: true
+                      created_at:
                         type: string
-                      phone:
-                        type: string
-                  notes:
-                    nullable: true
-                  source:
-                    type: string
-                  paid_amount_cents:
-                    type: number
-                  cancelled_at:
-                    nullable: true
-                  cancellation_reason:
-                    nullable: true
-                  parent_appointment_id:
-                    nullable: true
-                  created_at:
-                    type: string
-                    format: date-time
+                        format: date-time
               example:
-                id: 114462
-                status: confirmed
-                service_id: 1651
-                service: &id001
-                  id: 1651
-                  name: Alquiler de pista 60 min
-                  type: resource_rental
-                  duration_min: 60
-                resource_id: 912
-                resource: &id002
-                  id: 912
-                  name: Pista 1 · Indoor cristal
-                  kind: asset
-                start_at: '2026-11-18T18:00:00+00:00'
-                end_at: '2026-11-18T19:00:00+00:00'
-                capacity: 1
-                customer: &id003
-                  contact_id: 4821
-                  name: Marta Ruiz
-                  email: marta@example.com
-                  phone: '600112233'
-                notes: null
-                source: admin
-                paid_amount_cents: 0
-                cancelled_at: null
-                cancellation_reason: null
-                parent_appointment_id: null
-                created_at: '2026-11-16T14:31:02.000Z'
+                success: true
+                data:
+                  id: 114462
+                  status: confirmed
+                  service_id: 1651
+                  service: &id001
+                    id: 1651
+                    name: Alquiler de pista 60 min
+                    type: resource_rental
+                    duration_min: 60
+                  resource_id: 912
+                  resource: &id002
+                    id: 912
+                    name: Pista 1 · Indoor cristal
+                    kind: asset
+                  start_at: '2026-11-18T18:00:00+00:00'
+                  end_at: '2026-11-18T19:00:00+00:00'
+                  capacity: 1
+                  customer: &id003
+                    contact_id: 4821
+                    name: Marta Ruiz
+                    email: marta@example.com
+                    phone: '600112233'
+                  notes: null
+                  source: admin
+                  paid_amount_cents: 0
+                  cancelled_at: null
+                  cancellation_reason: null
+                  parent_appointment_id: null
+                  created_at: '2026-11-16T14:31:02.000Z'
         '400':
           description: phone_required (the club requires a phone) · resource_not_allowed (service not played on that court)
             · UNSUPPORTED_SERVICE_TYPE (packs, night stays)
@@ -16833,8 +16852,9 @@ components:
         precio_incluye_impuesto:
           type: boolean
           default: false
-          description: 'Si es true, precio_unitario se interpreta como el precio final con el IVA de esta línea ya incluido,
-            y se descompone automáticamente en base + cuota. Alias aceptados: price_includes_tax, tax_included (defecto: false)'
+          description: 'Si es true, precio_unitario se interpreta como el precio final con el IVA de esta línea ya
+            incluido, y se descompone automáticamente en base + cuota. Útil cuando no todos los artículos de la factura
+            llevan el mismo tipo de IVA. Alias aceptados: price_includes_tax, tax_included (defecto: false)'
         precio_unitario:
           type: number
           description: Precio unitario neto (sin impuesto), salvo que precio_incluye_impuesto sea true, en cuyo caso es el
@@ -16850,11 +16870,12 @@ components:
           - '02'
           - '03'
           default: '01'
-          description: 'Código del impuesto de la línea: 01 IVA, 02 IPSI, 03 IGIC. Si no se envía se guarda 01. Otro valor
-            responde 400 TIPO_IMPUESTO_INVALIDO. Alias: tax_type'
+          description: 'Código del impuesto de la línea: 01 IVA, 02 IPSI, 03 IGIC. Si no se envía se guarda 01 y el PDF
+            imprime IVA. Otro valor responde 400 TIPO_IMPUESTO_INVALIDO. Alias: tax_type'
         observaciones_fiscales:
           type: string
-          description: 'Texto legal que se imprime bajo el concepto de esa línea. Alias: observaciones_fiscal'
+          description: 'Texto legal que se imprime bajo el concepto de esa línea. Hay que mandarlo en cada línea que
+            deba mostrarlo. Alias: observaciones_fiscal'
         cuenta_contable:
           type: string
           pattern: ^[0-9]{10}$
@@ -17226,7 +17247,8 @@ components:
           default: 0
           minimum: 0
           maximum: 100
-          description: Commercial discount on the line, as a percentage (0-100). Defaults to 0. Applied before VAT.
+          description: 'Commercial discount on the line, as a percentage (0-100). Defaults to 0. Applied before VAT: the
+            taxable base, the VAT amount and the journal entry all come from the discounted amount.'
         iva:
           type: number
           description: VAT rate. Ignored for suplido (forced to 0) and propio_rebu (forced to 21).
@@ -17427,7 +17449,8 @@ components:
           description: Commission concepts
         descuento_general:
           type: number
-          description: Invoice-wide discount on the commission, in euros. The purchase of the lots is untouched.
+          description: 'Invoice-wide discount on the commission, in euros. The purchase of the lots is untouched: that
+            amount is what the consignor is owed, not a price of the house.'
         descuento_general_porcentaje:
           type: number
           minimum: 0
